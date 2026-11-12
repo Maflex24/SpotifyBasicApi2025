@@ -254,7 +254,9 @@ namespace SpotifyBasicApi2025.Services
             string? excludeTagStrengths = null,
             string? search = null,
             bool includeExternal = false,
-            string? tagDateMode = null)
+            string? tagDateMode = null,
+            string? tagWeightMode = null,
+            string? tagWeightTags = null)
         {
             var userId = await userService.GetCurrentUserIdAsync();
 
@@ -270,6 +272,7 @@ namespace SpotifyBasicApi2025.Services
             var dateSortTagIds = string.Equals(sort, "tagAdded", StringComparison.OrdinalIgnoreCase)
                 ? TagAssignmentDateSorting.ResolveTagIds(tags, includeTags, sortTagId, tagDateMode)
                 : Array.Empty<long>();
+            var weightSort = TagWeightSorting.Parse(sort, order, tags, includeTags, tagWeightMode, tagWeightTags);
 
             var query = context.LibArtistUserAssigns
                 .Where(a => a.UserId == userId)
@@ -325,6 +328,10 @@ namespace SpotifyBasicApi2025.Services
             if (sortKey == "tagadded")
             {
                 query = TagAssignmentDateSorting.Apply(query, context.LibTagAssigns, userId, "artist", dateSortTagIds, sortOrderDesc);
+            }
+            else if (weightSort is not null)
+            {
+                query = weightSort.Apply(query, context.LibTagAssigns, context.SpAlbumArtistAssigns, userId, "artist");
             }
             else if (sortKey == "weight" && !string.IsNullOrWhiteSpace(includeTags))
             {
@@ -1240,7 +1247,9 @@ namespace SpotifyBasicApi2025.Services
             int page = 1,
             int pageSize = 100,
             string? search = null,
-            string? tagDateMode = null)
+            string? tagDateMode = null,
+            string? tagWeightMode = null,
+            string? tagWeightTags = null)
         {
             var userId = await userService.GetCurrentUserIdAsync();
 
@@ -1250,6 +1259,7 @@ namespace SpotifyBasicApi2025.Services
             var dateSortTagIds = string.Equals(sort, "tagAdded", StringComparison.OrdinalIgnoreCase)
                 ? TagAssignmentDateSorting.ResolveTagIds(tags, includeTags, sortTagId, tagDateMode)
                 : Array.Empty<long>();
+            var weightSort = TagWeightSorting.Parse(sort, order, tags, includeTags, tagWeightMode, tagWeightTags);
 
             var query = context.LibTrackUserAssigns
                 .Where(a => a.UserId == userId)
@@ -1312,6 +1322,10 @@ namespace SpotifyBasicApi2025.Services
             if (sortKey == "tagadded")
             {
                 query = TagAssignmentDateSorting.Apply(query, context.LibTagAssigns, userId, "track", dateSortTagIds, sortDesc);
+            }
+            else if (weightSort is not null)
+            {
+                query = weightSort.Apply(query, context.LibTagAssigns, context.SpAlbumArtistAssigns, userId, "track");
             }
             else if (sortKey == "weight" && !string.IsNullOrWhiteSpace(includeTags))
             {
@@ -1550,7 +1564,9 @@ namespace SpotifyBasicApi2025.Services
             bool random = false,
             int page = 1,
             int pageSize = 100,
-            string? tagDateMode = null)
+            string? tagDateMode = null,
+            string? tagWeightMode = null,
+            string? tagWeightTags = null)
         {
             var userId = await userService.GetCurrentUserIdAsync();
 
@@ -1560,6 +1576,7 @@ namespace SpotifyBasicApi2025.Services
             var dateSortTagIds = string.Equals(sort, "tagAdded", StringComparison.OrdinalIgnoreCase)
                 ? TagAssignmentDateSorting.ResolveTagIds(tags, includeTags, sortTagId, tagDateMode)
                 : Array.Empty<long>();
+            var weightSort = TagWeightSorting.Parse(sort, order, tags, includeTags, tagWeightMode, tagWeightTags);
 
             var query = context.LibAlbumUserAssigns
                 .Where(a => a.UserId == userId)
@@ -1656,6 +1673,10 @@ namespace SpotifyBasicApi2025.Services
             if (sortKey == "tagadded")
             {
                 query = TagAssignmentDateSorting.Apply(query, context.LibTagAssigns, userId, "album", dateSortTagIds, sortOrderDesc);
+            }
+            else if (weightSort is not null)
+            {
+                query = weightSort.Apply(query, context.LibTagAssigns, context.SpAlbumArtistAssigns, userId, "album", includeArtistTags);
             }
             else if (sortKey == "weight" && weightTagId.HasValue)
             {

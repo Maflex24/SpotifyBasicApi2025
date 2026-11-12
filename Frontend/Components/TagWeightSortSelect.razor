@@ -1,0 +1,81 @@
+<fieldset class="tag-weight-sort-control d-flex flex-column gap-2">
+    <label class="d-flex flex-column gap-1">
+        <span class="small text-secondary">Sortuj według wagi</span>
+        <select class="form-select form-select-sm select-dark" value="@(Value.Priority ? "priority" : "equal")" @onchange="ChangeMode">
+            <option value="equal">Równorzędne</option>
+            <option value="priority">Priorytety</option>
+        </select>
+    </label>
+    @if (Value.Priority)
+    {
+        <ol class="tag-weight-sort-priorities mb-0">
+            @for (var index = 0; index < Rules.Count; index++)
+            {
+                var position = index;
+                var rule = Rules[index];
+                var name = Tags.FirstOrDefault(tag => tag.Id == rule.TagId)?.Name ?? $"Tag {rule.TagId}";
+                <li @key="rule.TagId">
+                    <div class="tag-weight-sort-priority">
+                        <span>@name</span>
+                        <select class="form-select form-select-sm select-dark" aria-label="Kierunek sortowania dla @name"
+                                value="@rule.Order" @onchange="args => ChangeOrder(rule.TagId, args)">
+                            <option value="asc">Rosnąco</option>
+                            <option value="desc">Malejąco</option>
+                        </select>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary" aria-label="Przesuń @name wyżej" disabled="@(position == 0)"
+                                    @onclick="() => ValueChanged.InvokeAsync(Value.Move(position, -1))">↑</button>
+                            <button type="button" class="btn btn-outline-secondary" aria-label="Przesuń @name niżej" disabled="@(position == Rules.Count - 1)"
+                                    @onclick="() => ValueChanged.InvokeAsync(Value.Move(position, 1))">↓</button>
+                            <button type="button" class="btn btn-outline-secondary" aria-label="Usuń @name z sortowania" disabled="@(Rules.Count == 1)"
+                                    @onclick="() => ValueChanged.InvokeAsync(Value.Remove(rule.TagId))">×</button>
+                        </div>
+                    </div>
+                </li>
+            }
+        </ol>
+        @if (UnselectedTags.Length > 0)
+        {
+            <select @key="Rules.Count" class="form-select form-select-sm select-dark" aria-label="Dodaj tag do priorytetów" @onchange="AddTag">
+                <option value="" disabled selected>Dodaj tag…</option>
+                @foreach (var tag in UnselectedTags)
+                {
+                    <option value="@tag.Id">@tag.Name</option>
+                }
+            </select>
+        }
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var tag in Tags)
+            {
+                var selected = Value.Rules is null || Rules.Any(rule => rule.TagId == tag.Id);
+                <label @key="tag.Id" class="d-flex align-items-center gap-1">
+                    <input type="checkbox" checked="@selected" disabled="@(selected && (Value.Rules?.Count ?? Tags.Count) == 1)"
+                           @onchange="() => ValueChanged.InvokeAsync(Value.Toggle(tag.Id, Tags, Order))" />
+                    <span>@tag.Name</span>
+                </label>
+            }
+        </div>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TagItem> Tags { get; set; } = Array.Empty<TagItem>();
+    [Parameter] public string Order { get; set; } = "asc";
+    [Parameter, EditorRequired] public TagWeightSortSelection Value { get; set; } = TagWeightSortSelection.All;
+    [Parameter] public EventCallback<TagWeightSortSelection> ValueChanged { get; set; }
+
+    private IReadOnlyList<TagWeightSortRule> Rules => Value.Rules ?? Array.Empty<TagWeightSortRule>();
+    private TagItem[] UnselectedTags => Tags.Where(tag => Rules.All(rule => rule.TagId != tag.Id)).ToArray();
+
+    private Task ChangeMode(ChangeEventArgs args) =>
+        ValueChanged.InvokeAsync(Value.ChangeMode(args.Value?.ToString() == "priority", Tags.Select(tag => tag.Id), Order));
+
+    private Task ChangeOrder(long id, ChangeEventArgs args) =>
+        args.Value is string direction ? ValueChanged.InvokeAsync(Value.SetOrder(id, direction)) : Task.CompletedTask;
+
+    private Task AddTag(ChangeEventArgs args) =>
+        long.TryParse(args.Value?.ToString(), out var id) ? ValueChanged.InvokeAsync(Value.Add(id, Order)) : Task.CompletedTask;
+}

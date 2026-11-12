@@ -1,0 +1,29 @@
+.tag-weight-sort-control {
+    min-width: 0;
+    width: min(100%, 30rem);
+    grid-column: 1 / -1;
+}
+
+.tag-weight-sort-priorities {
+    padding-inline-start: 1.5rem;
+}
+
+.tag-weight-sort-priorities li + li {
+    margin-top: .35rem;
+}
+
+.tag-weight-sort-priority {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem;
+}
+
+.tag-weight-sort-priority span {
+    flex: 1 1 8rem;
+    overflow-wrap: anywhere;
+}
+
+.tag-weight-sort-priority select {
+    width: auto;
+}

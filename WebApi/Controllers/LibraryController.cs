@@ -224,11 +224,13 @@ namespace SpotifyBasicApi2025.Controllers
             [FromQuery] string? excludeTagStrengths = null,
             [FromQuery] string? search = null,
             [FromQuery] bool includeExternal = false,
-            [FromQuery] string? tagDateMode = null)
+            [FromQuery] string? tagDateMode = null,
+            [FromQuery] string? tagWeightMode = null,
+            [FromQuery] string? tagWeightTags = null)
         {
             try
             {
-                var result = await libraryService.GetUserArtistsAsync(sort, order, tags, sortTagId, genre, includeTags, includeMode, includeTagStrengths, excludeTags, excludeMode, excludeTagStrengths, search, includeExternal, tagDateMode);
+                var result = await libraryService.GetUserArtistsAsync(sort, order, tags, sortTagId, genre, includeTags, includeMode, includeTagStrengths, excludeTags, excludeMode, excludeTagStrengths, search, includeExternal, tagDateMode, tagWeightMode, tagWeightTags);
 
                 return Ok(result);
             }
@@ -516,14 +518,16 @@ namespace SpotifyBasicApi2025.Controllers
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 100,
             [FromQuery] string? search = null,
-            [FromQuery] string? tagDateMode = null)
+            [FromQuery] string? tagDateMode = null,
+            [FromQuery] string? tagWeightMode = null,
+            [FromQuery] string? tagWeightTags = null)
         {
             try
             {
                 var result = await libraryService.GetUserTracksAsync(
                     sort, order, tags, sortTagId, artistId, albumId, year,
                     includeTags, includeMode, includeTagStrengths, excludeTags, excludeMode, excludeTagStrengths,
-                    page, pageSize, search, tagDateMode);
+                    page, pageSize, search, tagDateMode, tagWeightMode, tagWeightTags);
                 return Ok(result);
             }
             catch (ArgumentException ex)
@@ -610,11 +614,13 @@ namespace SpotifyBasicApi2025.Controllers
             [FromQuery] bool random = false,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 100,
-            [FromQuery] string? tagDateMode = null)
+            [FromQuery] string? tagDateMode = null,
+            [FromQuery] string? tagWeightMode = null,
+            [FromQuery] string? tagWeightTags = null)
         {
             try
             {
-                var result = await libraryService.GetUserAlbumsAsync(sort, order, tags, sortTagId, artistId, includeArtists, excludeArtists, fromYear, toYear, includeTags, includeMode, includeTagStrengths, excludeTags, excludeMode, excludeTagStrengths, includeGenres, excludeGenres, includeArtistTags, search, random, page, pageSize, tagDateMode);
+                var result = await libraryService.GetUserAlbumsAsync(sort, order, tags, sortTagId, artistId, includeArtists, excludeArtists, fromYear, toYear, includeTags, includeMode, includeTagStrengths, excludeTags, excludeMode, excludeTagStrengths, includeGenres, excludeGenres, includeArtistTags, search, random, page, pageSize, tagDateMode, tagWeightMode, tagWeightTags);
 
                 return Ok(result);
             }

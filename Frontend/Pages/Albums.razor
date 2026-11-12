@@ -11,7 +11,7 @@
 @using System.Text.Json
 @implements IAsyncDisposable
 
-@{ NormalizeTagDateSort(); }
+@{ NormalizeTagSort(); }
 
 <PageTitle>Library Manager - Albumy</PageTitle>
 
@@ -74,17 +74,24 @@
                 <option value="name">Nazwa</option>
                 <option value="artist">Wykonawca</option>
                 <option value="popularity">Popularność</option>
-                <option value="weight">Waga tagu</option>
-                <option value="tagAdded" disabled="@(TagDateCandidates.Length == 0)">Data przypisania tagu</option>
+                <option value="weight" disabled="@(TagSortCandidates.Length == 0)">Waga tagu</option>
+                <option value="tagAdded" disabled="@(TagSortCandidates.Length == 0)">Data przypisania tagu</option>
                 <option value="year">Rok</option>
             </select>
-            <select class="form-select form-select-sm select-dark" aria-label="Kierunek sortowania" @bind="sortOrder" @bind:after="MarkFiltersDirtyAsync">
-                <option value="asc">@(sortKey == "tagAdded" ? "Od najstarszych" : "Rosnąco")</option>
-                <option value="desc">@(sortKey == "tagAdded" ? "Od najnowszych" : "Malejąco")</option>
-            </select>
+            @if (sortKey != "weight" || !tagWeightSelection.Priority)
+            {
+                <select class="form-select form-select-sm select-dark" aria-label="Kierunek sortowania" @bind="sortOrder" @bind:after="MarkFiltersDirtyAsync">
+                    <option value="asc">@(sortKey == "tagAdded" ? "Od najstarszych" : "Rosnąco")</option>
+                    <option value="desc">@(sortKey == "tagAdded" ? "Od najnowszych" : "Malejąco")</option>
+                </select>
+            }
             @if (sortKey == "tagAdded")
             {
-                <TagDateSortSelect Tags="@TagDateOptions" @bind-Value="TagDateSelection" @bind-Value:after="MarkFiltersDirtyAsync" />
+                <TagDateSortSelect Tags="@TagSortOptions" @bind-Value="TagDateSelection" @bind-Value:after="MarkFiltersDirtyAsync" />
+            }
+            else if (sortKey == "weight")
+            {
+                <TagWeightSortSelect Tags="@TagSortOptions" Order="@sortOrder" @bind-Value="tagWeightSelection" @bind-Value:after="MarkFiltersDirtyAsync" />
             }
             @if (string.Equals(sortKey, "artist", StringComparison.OrdinalIgnoreCase))
             {
@@ -535,8 +542,9 @@
     private sealed class SavedFilterItem { public long Id { get; set; } public string Name { get; set; } = string.Empty; public string Scope { get; set; } = string.Empty; public string? ContextId { get; set; } public string PayloadJson { get; set; } = string.Empty; }
 
     private string tagDateMode = "single";
-    private long[] TagDateCandidates => TagDateSortSelection.Candidates(includeTagIds, selectedTagFilter);
-    private List<TagItem> TagDateOptions => TagDateCandidates
+    private TagWeightSortSelection tagWeightSelection = TagWeightSortSelection.All;
+    private long[] TagSortCandidates => TagDateSortSelection.Candidates(includeTagIds, selectedTagFilter);
+    private List<TagItem> TagSortOptions => TagSortCandidates
         .Select(id => new TagItem { Id = id, Name = availableTags.FirstOrDefault(tag => tag.Id == id)?.Name ?? $"Tag {id}" })
         .OrderBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase).ToList();
     private bool CanApplyTagDateSort => sortKey != "tagAdded" || tagDateMode == "latest" || !string.IsNullOrEmpty(selectedTagSort);
@@ -548,7 +556,7 @@
             if (value == "tagAdded" && sortKey != value)
                 sortOrder = "desc";
             sortKey = value;
-            NormalizeTagDateSort();
+            NormalizeTagSort();
         }
     }
     private string TagDateSelection
@@ -558,13 +566,17 @@
         {
             tagDateMode = value == "latest" ? "latest" : "single";
             selectedTagSort = value == "latest" ? null : value;
-            NormalizeTagDateSort();
+            NormalizeTagSort();
         }
     }
     private string TagDateSortLabel => TagDateSortSelection.Label(tagDateMode, sortOrder,
-        TagDateOptions.FirstOrDefault(tag => tag.Id.ToString() == selectedTagSort)?.Name);
-    private void NormalizeTagDateSort() => TagDateSortSelection.Normalize(ref sortKey, ref sortOrder,
-        ref tagDateMode, ref selectedTagSort, TagDateCandidates);
+        TagSortOptions.FirstOrDefault(tag => tag.Id.ToString() == selectedTagSort)?.Name);
+    private void NormalizeTagSort()
+    {
+        var candidates = TagSortCandidates;
+        TagDateSortSelection.Normalize(ref sortKey, ref sortOrder, ref tagDateMode, ref selectedTagSort, candidates);
+        TagWeightSortSelection.Normalize(ref sortKey, ref sortOrder, ref tagWeightSelection, candidates);
+    }
 
     private string sortKey = "name";
     private string sortOrder = "asc";
@@ -983,7 +995,7 @@
 
     private AlbumFilterSnapshot CaptureCurrentFilters()
     {
-        NormalizeTagDateSort();
+        NormalizeTagSort();
         return new AlbumFilterSnapshot(
             sortKey,
             sortOrder,
@@ -1002,7 +1014,7 @@
             excludeGenres.OrderBy(genre => genre, StringComparer.OrdinalIgnoreCase).ToArray(),
             includeArtistTags,
             fromYear,
-            toYear) { TagDateMode = tagDateMode };
+            toYear) { TagDateMode = tagDateMode, TagWeightSelection = tagWeightSelection };
     }
 
     private TagStrengthFilterRule[] CaptureTagStrengthRules(IEnumerable<long> tagIds) => TagStrengthFilters.Capture(tagIds, tagStrengthFilters);
@@ -1137,6 +1149,8 @@
         };
 
         AppendAlbumScopeQuery(query, filters, includeArtists: true, includeGenres: true);
+        if (filters.SortKey == "weight")
+            filters.TagWeightSelection.AppendQuery(query, TagDateSortSelection.Candidates(filters.IncludeTagIds, filters.SelectedTagFilter));
         return query;
     }
 
@@ -1160,7 +1174,8 @@
         if (!string.IsNullOrEmpty(filters.SelectedTagFilter))
             query.Add($"tags={filters.SelectedTagFilter}");
 
-        TagDateSortSelection.AppendQuery(query, filters.SortKey, filters.TagDateMode, filters.SelectedTagSort);
+        if (filters.SortKey != "weight")
+            TagDateSortSelection.AppendQuery(query, filters.SortKey, filters.TagDateMode, filters.SelectedTagSort);
 
         if (includeArtists && filters.IncludeArtistIds.Length > 0)
             query.Add($"includeArtists={string.Join(',', filters.IncludeArtistIds.Select(Uri.EscapeDataString))}");
@@ -1204,7 +1219,7 @@
 
     private AlbumsState BuildCurrentState()
     {
-        NormalizeTagDateSort();
+        NormalizeTagSort();
         return new AlbumsState
         {
             sortKey = sortKey,
@@ -1213,6 +1228,7 @@
             selectedTagFilter = selectedTagFilter,
             selectedTagSort = selectedTagSort,
             tagDateMode = tagDateMode,
+            tagWeightSelection = tagWeightSelection,
             localSearch = localSearch,
             includeMode = includeMode,
             excludeMode = excludeMode,
@@ -1262,6 +1278,7 @@
         selectedTagFilter = state.selectedTagFilter;
         selectedTagSort = state.selectedTagSort;
         tagDateMode = state.tagDateMode ?? "single";
+        tagWeightSelection = TagWeightSortSelection.Restore(sortKey, sortOrder, state.selectedTagSort, state.tagWeightSelection);
         localSearch = state.localSearch;
         includeMode = state.includeMode ?? includeMode;
         excludeMode = state.excludeMode ?? excludeMode;
@@ -1894,6 +1911,7 @@
         selectedTagFilter = null;
         selectedTagSort = null;
         tagDateMode = "single";
+        tagWeightSelection = TagWeightSortSelection.All;
         includeArtistIds.Clear();
         excludeArtistIds.Clear();
         includeGenres.Clear();
@@ -1941,8 +1959,8 @@
     private List<ActiveFilterChip> GetActiveFilterChips()
     {
         var chips = new List<ActiveFilterChip>();
-        if (sortKey == "tagAdded")
-            chips.Add(new ActiveFilterChip(TagDateSortLabel, "active-library-filter-chip", () => { sortKey = "name"; sortOrder = "asc"; return MarkFiltersDirtyAsync(); }));
+        if (sortKey is "tagAdded" or "weight")
+            chips.Add(new ActiveFilterChip(sortKey == "tagAdded" ? TagDateSortLabel : tagWeightSelection.Label(TagSortOptions, sortOrder), "active-library-filter-chip", () => { sortKey = "name"; sortOrder = "asc"; return MarkFiltersDirtyAsync(); }));
 
         if (!string.IsNullOrWhiteSpace(localSearch))
             chips.Add(new ActiveFilterChip(IsBlindMode ? "Wyszukiwanie tekstowe aktywne" : $"Szukaj: {localSearch}", "active-library-filter-chip", ClearSearchFilterAsync));
@@ -2024,14 +2042,7 @@
         selectedTagFilter = null;
 
         if (selectedTagSort == tagFilter)
-        {
             selectedTagSort = null;
-            if (string.Equals(sortKey, "weight", StringComparison.OrdinalIgnoreCase))
-            {
-                sortKey = "name";
-                sortOrder = "asc";
-            }
-        }
 
         await MarkFiltersDirtyAsync();
     }
@@ -2065,6 +2076,7 @@
         selectedTagFilter = tag;
         selectedTagSort = tag;
         tagDateMode = "single";
+        tagWeightSelection = TagWeightSortSelection.Single(tagId, "desc");
         sortKey = "weight";
         sortOrder = "desc";
 
@@ -2102,12 +2114,13 @@
         int? ToYear)
     {
         public string TagDateMode { get; init; } = "single";
+        public TagWeightSortSelection TagWeightSelection { get; init; } = TagWeightSortSelection.All;
         public bool TagsAffectPagination(List<TagBadge>? previous, List<TagBadge> next, bool inherited = false)
         {
             var ids = IncludeTagIds.Concat(ExcludeTagIds);
             if (long.TryParse(SelectedTagFilter, out var filterId))
                 ids = ids.Append(filterId);
-            if (!inherited && (SortKey is "weight" or "tagAdded") && long.TryParse(SelectedTagSort, out var sortId))
+            if (!inherited && SortKey == "tagAdded" && long.TryParse(SelectedTagSort, out var sortId))
                 ids = ids.Append(sortId);
 
             return PendingTagChanges.TouchesTags(previous, next, ids);
@@ -2115,6 +2128,7 @@
 
         public bool Matches(AlbumFilterSnapshot? other) => other is not null
             && TagDateMode == other.TagDateMode
+            && (SortKey != "weight" || TagWeightSelection.Matches(other.TagWeightSelection))
             && string.Equals(SortKey, other.SortKey, StringComparison.Ordinal)
             && string.Equals(SortOrder, other.SortOrder, StringComparison.Ordinal)
             && string.Equals(SelectedTagFilter, other.SelectedTagFilter, StringComparison.Ordinal)
@@ -2453,7 +2467,7 @@
 
     private async Task SaveToStore()
     {
-        NormalizeTagDateSort();
+        NormalizeTagSort();
         var state = new
         {
             sortKey,
@@ -2462,6 +2476,7 @@
             selectedTagFilter,
             selectedTagSort,
             tagDateMode,
+            tagWeightSelection,
             localSearch,
             includeTagIds = includeTagIds.ToArray(),
             excludeTagIds = excludeTagIds.ToArray(),
@@ -2503,6 +2518,7 @@
         selectedTagFilter = state.selectedTagFilter;
         selectedTagSort = state.selectedTagSort;
         tagDateMode = state.tagDateMode ?? "single";
+        tagWeightSelection = TagWeightSortSelection.Restore(sortKey, sortOrder, state.selectedTagSort, state.tagWeightSelection);
         localSearch = state.localSearch;
         includeMode = state.includeMode ?? includeMode;
         excludeMode = state.excludeMode ?? excludeMode;
@@ -2541,6 +2557,7 @@
         public string? selectedTagFilter { get; set; }
         public string? selectedTagSort { get; set; }
         public string? tagDateMode { get; set; }
+        public TagWeightSortSelection? tagWeightSelection { get; set; }
         public string? selectedArtistId { get; set; }
         public string? localSearch { get; set; }
         public string? includeMode { get; set; }
