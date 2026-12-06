@@ -137,6 +137,31 @@ code {
     align-self: stretch;
 }
 
+@media (min-width: 641px) {
+    .albums-card-grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.25rem), 1fr));
+    }
+
+    .albums-card-grid > .library-card-grid-item {
+        max-width: 22.5rem;
+    }
+
+    .albums-card-grid .artist-image-square {
+        min-height: 0;
+    }
+}
+
+.albums-card-grid .card-body {
+    overflow-wrap: anywhere;
+}
+
+.albums-card-grid .card-body .badge.bg-outline-light,
+.albums-card-grid .tag-preview-tag {
+    max-width: 100%;
+    white-space: normal;
+    text-align: start;
+}
+
 .tag-preview {
     display: flex;
     flex-wrap: wrap;
@@ -708,6 +733,10 @@ button.tag-preview-tag {
     box-shadow: none;
 }
 
+.albums-page .library-controls-dock {
+    container: album-controls / inline-size;
+}
+
 .library-controls-toggle-row {
     display: flex;
     position: sticky;
@@ -921,13 +950,14 @@ button.tag-preview-tag {
     display: grid;
     width: min(100%, 72rem);
     margin-inline: auto;
-    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    grid-template-columns: max-content minmax(0, 1fr);
     grid-template-areas:
-        "heading search playback"
-        "filters filters actions";
+        "heading search"
+        "filters filters"
+        "actions actions"
+        "playback playback";
     gap: 0.65rem 0.85rem;
     align-items: center;
-    justify-content: center;
 }
 
 .albums-toolbar,
@@ -950,7 +980,7 @@ button.tag-preview-tag {
 .albums-search-group { grid-area: search; min-width: 0; }
 .albums-filter-fields { grid-area: filters; }
 .albums-toolbar-actions { grid-area: actions; }
-.albums-playback-actions { grid-area: playback; }
+.albums-playback-actions { grid-area: playback; min-width: 0; }
 .album-artist-grouping-toggle {
     display: inline-flex;
     align-items: center;
@@ -1522,21 +1552,42 @@ button.tag-preview-tag {
             "actions actions";
     }
 
-    .albums-toolbar {
-        grid-template-columns: minmax(0, 1fr) max-content;
-        grid-template-areas:
-            "heading playback"
-            "search search"
-            "filters filters"
-            "actions actions";
-    }
-
     .saved-filters-panel {
         grid-template-columns: max-content minmax(0, 1fr);
         grid-template-areas:
             "heading heading"
             "fields fields"
             "actions actions";
+    }
+}
+
+@container album-controls (width < 72rem) {
+    .saved-filters-panel {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "heading" "fields" "actions";
+    }
+}
+
+@container album-controls (width >= 60rem) {
+    .albums-toolbar {
+        grid-template-areas:
+            "heading playback"
+            "search search"
+            "filters filters"
+            "actions actions";
+    }
+}
+
+@container album-controls (width >= 72rem) {
+    .albums-toolbar {
+        grid-template-columns: max-content minmax(10rem, 1fr) minmax(0, max-content);
+        grid-template-areas:
+            "heading search playback"
+            "filters filters actions";
+    }
+
+    .saved-filters-panel {
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
     }
 }
 

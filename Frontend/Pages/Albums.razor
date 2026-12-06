@@ -15,7 +15,7 @@
 
 <PageTitle>Library Manager - Albumy</PageTitle>
 
-<div class="container-fluid py-3">
+<div class="container-fluid py-3 albums-page">
     <div class="library-controls-sentinel" @ref="controlsSentinel" aria-hidden="true"></div>
     <div class="library-controls-dock @(ControlsCollapsed ? "is-collapsed" : string.Empty)">
     @if (ControlsCollapsed)
@@ -437,7 +437,7 @@
                     {
                         <p class="text-danger small mb-2" role="status">@catalogError</p>
                     }
-                    <div class="library-card-grid">
+                    <div class="library-card-grid albums-card-grid">
                         @foreach (var album in group.Albums)
                         {
                             @RenderAlbumCard(album, IsArtistCatalogExpanded(group.Id) && filteredAlbums.Any(item => item.Id == album.Id))
@@ -451,7 +451,7 @@
 
     else
     {
-        <div class="library-card-grid">
+        <div class="library-card-grid albums-card-grid">
             @foreach (var album in filteredAlbums)
             {
                 @RenderAlbumCard(album)
