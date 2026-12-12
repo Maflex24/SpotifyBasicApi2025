@@ -120,10 +120,6 @@ main {
         display: inline-flex;
     }
 
-    .sidebar-collapsed .sidebar-content {
-        display: none;
-    }
-
     .top-row {
         position: sticky;
         top: 0;

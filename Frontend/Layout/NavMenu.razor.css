@@ -11,6 +11,56 @@
     font-size: 1.1rem;
 }
 
+.menu-icon {
+    flex: 0 0 18px;
+    width: 18px;
+    font-size: 18px;
+    text-align: center;
+}
+
+.menu-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.nav-item ::deep .nav-link {
+    gap: 12px;
+}
+
+.folder-summary {
+    padding: 6px 4px;
+    color: #d7d7d7;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.folder-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 16px);
+    vertical-align: middle;
+}
+
+.nav-item ::deep .nav-link.active {
+    color: #fff;
+    background-color: rgba(13,110,253,0.22);
+}
+
+.nav-item ::deep .nav-link:hover,
+.nav-item ::deep .nav-link:focus-visible,
+.folder-summary:hover,
+.folder-summary:focus-visible {
+    color: #fff;
+    background-color: rgba(255,255,255,0.12);
+}
+
+.nav-item ::deep .nav-link:focus-visible,
+.folder-summary:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: -2px;
+}
+
 .bi {
     display: inline-block;
     position: relative;
@@ -77,9 +127,53 @@
     
     .nav-scrollable {
         /* Allow sidebar to scroll for tall menus */
-        height: calc(100vh - 3.5rem);
+        height: calc(100dvh - 3.5rem - 56px);
         overflow-y: auto;
+        overflow-x: hidden;
         background-color: #0f1117;
         color: #e5e7eb;
+    }
+
+    .sidebar-menu.is-collapsed .top-row {
+        padding-left: 0 !important;
+    }
+
+    .sidebar-menu.is-collapsed .navbar-brand,
+    .sidebar-menu.is-collapsed .menu-label,
+    .sidebar-menu.is-collapsed .folder-contents {
+        display: none;
+    }
+
+    .sidebar-menu.is-collapsed .nav-scrollable {
+        scrollbar-width: none;
+    }
+
+    .sidebar-menu.is-collapsed .nav-scrollable::-webkit-scrollbar {
+        display: none;
+    }
+
+    .sidebar-menu.is-collapsed .nav-item,
+    .sidebar-menu.is-collapsed .nav-folders,
+    .sidebar-menu.is-collapsed .folder-node {
+        padding: 0 !important;
+    }
+
+    .sidebar-menu.is-collapsed .nav-item ::deep .nav-link,
+    .sidebar-menu.is-collapsed .folder-summary {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        line-height: normal;
+    }
+
+    .sidebar-menu.is-collapsed .folder-summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .sidebar-menu.is-collapsed .folder-heading {
+        max-width: none;
     }
 }

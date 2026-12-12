@@ -1,4 +1,7 @@
 @inject PlaybackService Playback
+@implements IAsyncDisposable
+
+<div class="sidebar-menu @(SidebarCollapsed ? "is-collapsed" : string.Empty)" @ref="menuRoot">
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">Spotify Library</a>
@@ -11,32 +14,48 @@
 <div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
     <nav class="flex-column">
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Strona główna</NavLink>
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All" aria-label="Strona główna" data-sidebar-label="Strona główna">
+                <i class="fa-solid fa-house menu-icon" aria-hidden="true"></i><span class="menu-label">Strona główna</span>
+            </NavLink>
         </div>
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="tags">Tagi</NavLink>
+            <NavLink class="nav-link" href="tags" aria-label="Tagi" data-sidebar-label="Tagi">
+                <i class="fa-solid fa-tags menu-icon" aria-hidden="true"></i><span class="menu-label">Tagi</span>
+            </NavLink>
         </div>
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="assignment-history">Historia przypisań</NavLink>
+            <NavLink class="nav-link" href="assignment-history" aria-label="Historia przypisań" data-sidebar-label="Historia przypisań">
+                <i class="fa-solid fa-clock-rotate-left menu-icon" aria-hidden="true"></i><span class="menu-label">Historia przypisań</span>
+            </NavLink>
         </div>
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="sync">Synchronizacja</NavLink>
+            <NavLink class="nav-link" href="sync" aria-label="Synchronizacja" data-sidebar-label="Synchronizacja">
+                <i class="fa-solid fa-arrows-rotate menu-icon" aria-hidden="true"></i><span class="menu-label">Synchronizacja</span>
+            </NavLink>
         </div>
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="artists">Artyści</NavLink>
+            <NavLink class="nav-link" href="artists" aria-label="Artyści" data-sidebar-label="Artyści">
+                <i class="fa-solid fa-users menu-icon" aria-hidden="true"></i><span class="menu-label">Artyści</span>
+            </NavLink>
         </div>
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="albums">Albumy</NavLink>
+            <NavLink class="nav-link" href="albums" aria-label="Albumy" data-sidebar-label="Albumy">
+                <i class="fa-solid fa-compact-disc menu-icon" aria-hidden="true"></i><span class="menu-label">Albumy</span>
+            </NavLink>
         </div>
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="tracks">Utwory</NavLink>
+            <NavLink class="nav-link" href="tracks" aria-label="Utwory" data-sidebar-label="Utwory">
+                <i class="fa-solid fa-music menu-icon" aria-hidden="true"></i><span class="menu-label">Utwory</span>
+            </NavLink>
         </div>
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="playlists">Playlisty</NavLink>
-            <div class="px-2 py-1">
+            <NavLink class="nav-link" href="playlists" aria-label="Playlisty" data-sidebar-label="Playlisty">
+                <i class="fa-solid fa-list-ul menu-icon" aria-hidden="true"></i><span class="menu-label">Playlisty</span>
+            </NavLink>
+            <div class="nav-folders px-2 py-1">
                 @if (playlistFolders.Count == 0 && !foldersLoaded)
                 {
-                    <div class="text-secondary small">Wczytywanie…</div>
+                    <div class="text-secondary small menu-label">Wczytywanie…</div>
                 }
                 else
                 {
@@ -46,8 +65,14 @@
         </div>
     </nav>
 </div>
+</div>
 
 @code {
+    [Parameter] public bool SidebarCollapsed { get; set; }
+    [Parameter] public EventCallback OnExpandSidebar { get; set; }
+
+    private ElementReference menuRoot;
+    private long? pendingFolderFocus;
     private bool collapseNavMenu = true;
 
     private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
@@ -88,64 +113,46 @@
         }
     }
 
-    private RenderFragment RenderFolderTree(long? parentId, int depth) => builder =>
-    {
-        int seq = 0;
-        var children = playlistFolders.Where(f => f.ParentId == parentId).OrderBy(f => f.Name).ToList();
-        foreach (var f in children)
+    private RenderFragment RenderFolderTree(long? parentId, int depth) => @<div class="folder-level">
+        @foreach (var folder in playlistFolders.Where(item => item.ParentId == parentId).OrderBy(item => item.Name))
         {
-            builder.OpenElement(seq++, "div");
-            builder.AddAttribute(seq++, "style", $"padding-left:{depth * 12}px");
-            builder.OpenElement(seq++, "details");
-            if (expandedFolderIds.Contains(f.Id))
-                builder.AddAttribute(seq++, "open", true);
-            builder.OpenElement(seq++, "summary");
-            builder.AddAttribute(seq++, "onclick", EventCallback.Factory.Create(this, () => ToggleFolder(f.Id)));
-            builder.AddAttribute(seq++, "onclick:stopPropagation", true);
-            builder.AddAttribute(seq++, "onclick:preventDefault", true);
-            builder.AddContent(seq++, f.Name);
-            builder.CloseElement();
-
-            // playlists in folder
-            var pls = folderPlaylists.Where(p => p.FolderId == f.Id).OrderBy(p => p.Name).ToList();
-            foreach (var p in pls)
-            {
-                builder.OpenElement(seq++, "div");
-                builder.AddAttribute(seq++, "class", "d-flex align-items-center gap-2 mb-1" );
-
-                builder.OpenElement(seq++, "div");
-                builder.AddAttribute(seq++, "class", "cover-container");
-                builder.OpenElement(seq++, "img");
-                builder.AddAttribute(seq++, "class", "cover-img-56");
-                builder.AddAttribute(seq++, "src", GetPlaylistThumbUrl(p.Id));
-                builder.AddAttribute(seq++, "alt", "okładka");
-                builder.CloseElement();
-                builder.OpenElement(seq++, "button");
-                builder.AddAttribute(seq++, "class", "cover-overlay");
-                builder.AddAttribute(seq++, "title", "Odtwórz");
-                builder.AddAttribute(seq++, "onclick", EventCallback.Factory.Create(this, () => PlayPlaylist(p.Id)));
-                builder.AddContent(seq++, "▶");
-                builder.CloseElement();
-                builder.CloseElement();
-
-                builder.OpenElement(seq++, "a");
-                builder.AddAttribute(seq++, "href", $"/playlists/{p.Id}");
-                builder.AddContent(seq++, p.Name);
-                builder.CloseElement();
-
-                builder.CloseElement();
-            }
-
-            // child folders
-            builder.AddContent(seq++, RenderFolderTree(f.Id, depth + 1));
-
-            builder.CloseElement(); // details
-            builder.CloseElement(); // div
+            <div class="folder-node" style="padding-left:@(depth * 12)px" @key="folder.Id">
+                <details open="@expandedFolderIds.Contains(folder.Id)" data-folder-id="@folder.Id">
+                    <summary class="folder-summary" aria-label="@folder.Name" data-sidebar-label="@folder.Name"
+                             @onclick="() => ToggleFolder(folder.Id)" @onclick:stopPropagation="true" @onclick:preventDefault="true">
+                        <span class="folder-heading">
+                            <i class="fa-solid @(expandedFolderIds.Contains(folder.Id) ? "fa-folder-open" : "fa-folder") menu-icon" aria-hidden="true"></i><span class="menu-label">@folder.Name</span>
+                        </span>
+                    </summary>
+                    <div class="folder-contents">
+                        @foreach (var playlist in folderPlaylists.Where(item => item.FolderId == folder.Id).OrderBy(item => item.Name))
+                        {
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <div class="cover-container">
+                                    <img class="cover-img-56" src="@GetPlaylistThumbUrl(playlist.Id)" alt="okładka" />
+                                    <button type="button" class="cover-overlay" title="Odtwórz" @onclick="() => PlayPlaylist(playlist.Id)">▶</button>
+                                </div>
+                                <a href="/playlists/@playlist.Id">@playlist.Name</a>
+                            </div>
+                        }
+                        @RenderFolderTree(folder.Id, depth + 1)
+                    </div>
+                </details>
+            </div>
         }
-    };
+    </div>;
 
     private async Task ToggleFolder(long folderId)
     {
+        if (SidebarCollapsed && await JS.InvokeAsync<bool>("sidebarTooltips.isCollapsed", menuRoot))
+        {
+            pendingFolderFocus = folderId;
+            if (expandedFolderIds.Add(folderId))
+                await RefreshPlaylistsForFolderAsync(folderId);
+            await OnExpandSidebar.InvokeAsync();
+            return;
+        }
+
         if (expandedFolderIds.Contains(folderId))
         {
             expandedFolderIds.Remove(folderId);
@@ -178,13 +185,29 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        try
+        if (firstRender)
         {
-            var selfRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("folderSync.register", selfRef, nameof(OnFolderChanged));
+            try
+            {
+                await JS.InvokeVoidAsync("sidebarTooltips.observe", menuRoot);
+                var selfRef = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("folderSync.register", selfRef, nameof(OnFolderChanged));
+            }
+            catch { }
         }
-        catch { }
+
+        if (pendingFolderFocus.HasValue && !SidebarCollapsed)
+        {
+            var folderId = pendingFolderFocus.Value;
+            pendingFolderFocus = null;
+            await JS.InvokeVoidAsync("sidebarTooltips.focusFolder", menuRoot, folderId.ToString());
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("sidebarTooltips.disconnect", menuRoot); }
+        catch (JSDisconnectedException) { }
     }
 
     [JSInvokable]

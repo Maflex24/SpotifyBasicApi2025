@@ -12,7 +12,9 @@
                 @onclick="ToggleSidebarAsync">
             <span aria-hidden="true">@(sidebarCollapsed ? "›" : "‹")</span>
         </button>
-        <div id="sidebar-navigation" class="sidebar-content"><NavMenu /></div>
+        <div id="sidebar-navigation" class="sidebar-content">
+            <NavMenu SidebarCollapsed="sidebarCollapsed" OnExpandSidebar="ExpandSidebarAsync" />
+        </div>
     </div>
     <main>
         <div class="top-row px-4">
@@ -66,6 +68,12 @@
     private async Task ToggleSidebarAsync()
     {
         sidebarCollapsed = !sidebarCollapsed;
+        await Store.SetItemAsync(SidebarStoreKey, sidebarCollapsed);
+    }
+
+    private async Task ExpandSidebarAsync()
+    {
+        sidebarCollapsed = false;
         await Store.SetItemAsync(SidebarStoreKey, sidebarCollapsed);
     }
 
