@@ -39,6 +39,8 @@ swoimi danymi z Spotify Developer Dashboard.
 
 ## Uruchomienie
 
+Do lokalnego budowania frontendu i API potrzebny jest .NET SDK 10.
+
 1. Uruchom aplikację:
 ```bash
 dotnet run
