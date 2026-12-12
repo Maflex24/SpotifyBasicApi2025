@@ -66,14 +66,20 @@
             </table>
         </div>
 
-        <section class="albums-toolbar artist-releases-toolbar mb-3" aria-label="Filtry wydawnictw artysty">
-            <div class="albums-toolbar-heading"><h4 class="mb-0 albums-results-heading"><span>Wydawnictwa</span><span class="library-results-count">@albums.Count</span></h4></div>
-            <div class="artist-release-type-filters">
-                <label class="tag-visibility-toggle"><input type="checkbox" @bind="showAlbums" @bind:after="ReleaseTypesChangedAsync" /> <span>Albumy</span></label>
-                <label class="tag-visibility-toggle"><input type="checkbox" @bind="showSingles" @bind:after="ReleaseTypesChangedAsync" /> <span>Single</span></label>
-                <label class="tag-visibility-toggle"><input type="checkbox" @bind="showCompilations" @bind:after="ReleaseTypesChangedAsync" /> <span>Kompilacje</span></label>
-            </div>
-            <div class="albums-toolbar-actions">
+        <section class="library-filter-toolbar mb-3" aria-label="Filtry i akcje wydawnictw artysty">
+            <div class="library-filter-toolbar-heading"><h4 class="mb-0">Wydawnictwa <span class="library-results-count">@albums.Count</span></h4></div>
+            <div class="library-filter-command-row">
+                <LibraryFilterDrawer Title="Filtry wydawnictw" CriteriaLabel="Typ wydawnictwa"
+                                     ActiveCount="@(new[] { showAlbums, showSingles, showCompilations }.Count(visible => !visible))">
+                    <Criteria>
+                        <fieldset class="library-filter-options">
+                            <legend>Typ wydawnictwa</legend>
+                            <label class="tag-visibility-toggle"><input type="checkbox" @bind="showAlbums" @bind:after="ReleaseTypesChangedAsync" /> <span>Albumy</span></label>
+                            <label class="tag-visibility-toggle"><input type="checkbox" @bind="showSingles" @bind:after="ReleaseTypesChangedAsync" /> <span>Single</span></label>
+                            <label class="tag-visibility-toggle"><input type="checkbox" @bind="showCompilations" @bind:after="ReleaseTypesChangedAsync" /> <span>Kompilacje</span></label>
+                        </fieldset>
+                    </Criteria>
+                </LibraryFilterDrawer>
                 <button type="button" class="btn btn-sm album-action-button album-action-apply" disabled="@(isAddingVisible || albums.Count == 0)" @onclick="AddVisibleAlbumsAsync">
                     <AppIcon Name="save" /><span>Dodaj wszystkie widoczne</span>
                 </button>

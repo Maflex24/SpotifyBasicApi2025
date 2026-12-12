@@ -4,32 +4,39 @@
 <PageTitle>Library Manager - Historia przypisań</PageTitle>
 
 <div class="container py-3 assignment-history-page">
-    <section class="assignment-history-toolbar" aria-label="Filtry historii przypisań">
-        <div>
+    <section class="library-filter-toolbar mb-2" aria-label="Filtry historii przypisań">
+        <div class="library-filter-toolbar-heading">
             <h4 class="mb-1">Historia przypisań</h4>
             <span class="text-secondary small">@GetCountText()</span>
         </div>
-        <div class="assignment-history-filters">
-            <select class="form-select form-select-sm select-dark" aria-label="Typ elementu" @bind="selectedItemType" @bind:after="ReloadFirstPageAsync">
-                <option value="">Wszystkie elementy</option>
-                <option value="artist">Artyści</option>
-                <option value="album">Albumy</option>
-                <option value="track">Utwory</option>
-                <option value="playlist">Playlisty</option>
-            </select>
-            <select class="form-select form-select-sm select-dark" aria-label="Tag" @bind="selectedTagId" @bind:after="ReloadFirstPageAsync">
-                <option value="">Wszystkie tagi</option>
-                @foreach (var tag in tags)
-                {
-                    <option value="@tag.Id.ToString()">@tag.Name</option>
-                }
-            </select>
-            <select class="form-select form-select-sm select-dark" aria-label="Akcja" @bind="selectedAction" @bind:after="ReloadFirstPageAsync">
-                <option value="">Wszystkie akcje</option>
-                <option value="added">Dodano</option>
-                <option value="strengthChanged">Zmieniono siłę</option>
-                <option value="removed">Usunięto</option>
-            </select>
+        <div class="library-filter-command-row">
+            <LibraryFilterDrawer Title="Filtry historii przypisań"
+                                 ActiveCount="@(new[] { selectedItemType, selectedTagId, selectedAction }.Count(value => !string.IsNullOrWhiteSpace(value)))">
+                <Criteria>
+                    <div class="library-filter-fields">
+                        <select class="form-select form-select-sm select-dark" aria-label="Typ elementu" @bind="selectedItemType" @bind:after="ReloadFirstPageAsync">
+                            <option value="">Wszystkie elementy</option>
+                            <option value="artist">Artyści</option>
+                            <option value="album">Albumy</option>
+                            <option value="track">Utwory</option>
+                            <option value="playlist">Playlisty</option>
+                        </select>
+                        <select class="form-select form-select-sm select-dark" aria-label="Tag" @bind="selectedTagId" @bind:after="ReloadFirstPageAsync">
+                            <option value="">Wszystkie tagi</option>
+                            @foreach (var tag in tags)
+                            {
+                                <option value="@tag.Id.ToString()">@tag.Name</option>
+                            }
+                        </select>
+                        <select class="form-select form-select-sm select-dark" aria-label="Akcja" @bind="selectedAction" @bind:after="ReloadFirstPageAsync">
+                            <option value="">Wszystkie akcje</option>
+                            <option value="added">Dodano</option>
+                            <option value="strengthChanged">Zmieniono siłę</option>
+                            <option value="removed">Usunięto</option>
+                        </select>
+                    </div>
+                </Criteria>
+            </LibraryFilterDrawer>
         </div>
     </section>
 

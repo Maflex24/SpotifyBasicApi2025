@@ -87,10 +87,17 @@ main {
 @media (max-width: 640.98px) {
     .top-row {
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+        min-height: 3.5rem;
+        height: auto;
+        padding-block: 0.5rem;
     }
 
     .top-row ::deep a, .top-row ::deep .btn-link {
         margin-left: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     .top-row ::deep .top-row-system-status {

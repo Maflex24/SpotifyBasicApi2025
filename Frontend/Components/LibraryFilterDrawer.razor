@@ -1,0 +1,139 @@
+@inject IJSRuntime JS
+
+<button type="button" class="btn btn-sm album-action-button album-action-muted library-filter-trigger"
+        aria-haspopup="dialog" aria-controls="@dialogId" @onclick="OpenAsync">
+    <AppIcon Name="filters" />
+    <span>Filtry</span>
+    @if (TotalActiveCount > 0)
+    {
+        <span class="library-filter-count" aria-label="@($"Aktywne opcje: {TotalActiveCount}")">@TotalActiveCount</span>
+    }
+</button>
+
+<dialog @ref="dialog" id="@dialogId" class="library-filter-drawer" aria-labelledby="@headingId">
+    <div class="library-filter-drawer-content">
+        <header class="library-filter-drawer-heading">
+            <h2 id="@headingId">@Title</h2>
+            <button type="button" class="btn btn-sm album-action-button album-action-muted library-filter-close"
+                    aria-label="Zamknij filtry" autofocus @onclick="CloseAsync">×</button>
+        </header>
+        @if (hasOpened)
+        {
+            var sections = GetSections();
+            var current = sections.FirstOrDefault(section => section.Key == selectedKey) ?? sections.FirstOrDefault();
+            @if (sections.Count > 1)
+            {
+                <nav class="library-filter-sections" aria-label="Sekcje filtrów">
+                    @foreach (var section in sections)
+                    {
+                        <button type="button" class="btn btn-sm library-filter-section-button"
+                                aria-pressed="@(section == current ? "true" : "false")"
+                                aria-description="@(section.Count > 0 ? $"Wybrane opcje: {section.Count}" : null)"
+                                @onclick="() => selectedKey = section.Key">
+                            <span>@section.Label</span>
+                            @if (section.Count > 0)
+                            {
+                                <span class="library-filter-count" aria-hidden="true">@section.Count</span>
+                            }
+                        </button>
+                    }
+                </nav>
+            }
+            @if (current is not null)
+            {
+                <section @key="current.Key" class="library-filter-drawer-body" aria-label="@current.Label">
+                    @current.Content
+                </section>
+            }
+        }
+        @if (OnReset.HasDelegate || OnApply.HasDelegate)
+        {
+            <footer class="library-filter-drawer-footer">
+                @if (OnReset.HasDelegate)
+                {
+                    <button type="button" class="btn btn-sm album-action-button album-action-muted" @onclick="OnReset">
+                        <AppIcon Name="reset" /> Resetuj
+                    </button>
+                }
+                @if (OnApply.HasDelegate)
+                {
+                    <button type="button" class="btn btn-sm album-action-button album-action-apply @(RefreshPending ? "library-apply-pending" : null)"
+                            disabled="@(ApplyDisabled || applying)" @onclick="ApplyAsync">
+                        <AppIcon Name="apply" /> @(applying ? "Stosowanie…" : "Zastosuj")
+                    </button>
+                }
+            </footer>
+        }
+    </div>
+</dialog>
+
+@code {
+    [Parameter] public string Title { get; set; } = "Filtry";
+    [Parameter] public int ActiveCount { get; set; }
+    [Parameter] public IReadOnlyList<ActiveFilterChip>? ActiveChips { get; set; }
+    [Parameter] public bool ApplyDisabled { get; set; }
+    [Parameter] public bool RefreshPending { get; set; }
+    [Parameter] public EventCallback OnApply { get; set; }
+    [Parameter] public EventCallback OnReset { get; set; }
+    [Parameter] public string CriteriaLabel { get; set; } = "Zakres";
+    [Parameter] public RenderFragment? Criteria { get; set; }
+    [Parameter] public RenderFragment? Tags { get; set; }
+    [Parameter] public RenderFragment? Artists { get; set; }
+    [Parameter] public RenderFragment? Genres { get; set; }
+    [Parameter] public bool ShowGenres { get; set; } = true;
+    [Parameter] public RenderFragment? Years { get; set; }
+    [Parameter] public RenderFragment? Sorting { get; set; }
+    [Parameter] public RenderFragment? Saved { get; set; }
+
+    private readonly string dialogId = $"library-filters-{Guid.NewGuid():N}";
+    private string headingId => $"{dialogId}-heading";
+    private int TotalActiveCount => ActiveChips?.Count ?? ActiveCount;
+    private ElementReference dialog;
+    private LibraryFilterSection selectedKey;
+    private bool hasOpened;
+    private bool applying;
+
+    private List<Section> GetSections()
+    {
+        var sections = new List<Section>();
+        Add(LibraryFilterSection.Tags, "Tagi", Tags);
+        Add(LibraryFilterSection.Artists, "Wykonawcy", Artists);
+        if (ShowGenres)
+            Add(LibraryFilterSection.Genres, "Gatunki", Genres);
+        Add(LibraryFilterSection.Years, "Rok", Years);
+        Add(LibraryFilterSection.Criteria, CriteriaLabel, Criteria);
+        Add(LibraryFilterSection.Sorting, "Sortowanie", Sorting);
+        Add(LibraryFilterSection.Saved, "Zapisane", Saved);
+        return sections;
+
+        void Add(LibraryFilterSection key, string label, RenderFragment? content)
+        {
+            if (content is not null)
+                sections.Add(new(key, label, content, ActiveChips?.Count(chip => chip.Section == key) ?? 0));
+        }
+    }
+
+    private async Task OpenAsync()
+    {
+        hasOpened = true;
+        await JS.InvokeVoidAsync("libraryControls.openDrawer", dialog);
+    }
+
+    private Task CloseAsync() => JS.InvokeVoidAsync("libraryControls.closeDrawer", dialog).AsTask();
+
+    private async Task ApplyAsync()
+    {
+        applying = true;
+        try
+        {
+            await OnApply.InvokeAsync();
+            await CloseAsync();
+        }
+        finally
+        {
+            applying = false;
+        }
+    }
+
+    private sealed record Section(LibraryFilterSection Key, string Label, RenderFragment Content, int Count);
+}

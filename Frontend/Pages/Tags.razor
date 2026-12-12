@@ -4,20 +4,24 @@
 <PageTitle>Library Manager - Tagi</PageTitle>
 
 <div class="container py-3 tags-management-page">
-    <div class="tags-management-toolbar mb-3">
-        <h4 class="mb-0">Tagi i grupy</h4>
-        <div class="tags-management-toolbar-actions">
-            <div class="input-group input-group-sm tags-management-search">
+    <section class="library-filter-toolbar mb-3" aria-label="Filtry i akcje tagów">
+        <div class="library-filter-toolbar-heading"><h4 class="mb-0">Tagi i grupy</h4></div>
+        <div class="library-filter-command-row">
+            <div class="input-group input-group-sm library-filter-search">
                 <input class="form-control input-dark" type="search" placeholder="Szukaj tagu lub grupy" aria-label="Szukaj tagu lub grupy" @bind="searchText" @bind:event="oninput" />
                 @if (!string.IsNullOrWhiteSpace(searchText))
                 {
                     <button type="button" class="btn btn-outline-light" title="Wyczyść wyszukiwanie" aria-label="Wyczyść wyszukiwanie" @onclick="ClearSearch">×</button>
                 }
             </div>
-            <label class="tag-visibility-toggle"><input type="checkbox" @bind="showPinnedOnly" /> <span>Tylko przypięte</span></label>
+            <LibraryFilterDrawer Title="Filtry tagów" CriteriaLabel="Widoczność" ActiveCount="@(showPinnedOnly ? 1 : 0)">
+                <Criteria>
+                    <label class="tag-visibility-toggle"><input type="checkbox" @bind="showPinnedOnly" /> <span>Tylko przypięte</span></label>
+                </Criteria>
+            </LibraryFilterDrawer>
             <button class="btn btn-sm btn-primary" @onclick="ShowCreateGroup">Dodaj grupę</button>
         </div>
-    </div>
+    </section>
 
     @if (creatingGroup is not null)
     {
@@ -54,7 +58,7 @@
     @foreach (var g in visibleGroups)
     {
         <div class="card bg-dark text-light mb-3">
-            <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                 @if (editingGroup is not null && editingGroup.Id == g.Id)
                 {
                     <div class="w-100">
@@ -85,7 +89,7 @@
                 else
                 {
                     <span class="fw-semibold">@g.Name</span>
-                    <span class="d-flex gap-2">
+                    <span class="d-flex flex-wrap gap-2">
                         <button class="btn btn-outline-light btn-sm" title="Edytuj grupę" @onclick="() => EditGroup(g)">Edytuj</button>
                         <button class="btn btn-outline-danger btn-sm" title="Usuń grupę" @onclick="() => DeleteGroup(g)">Usuń</button>
                     </span>
@@ -153,9 +157,9 @@
                             var pinClass = t.IsPinned ? "is-pinned" : string.Empty;
                             var pinTitle = t.IsPinned ? "Odepnij tag" : "Przypnij tag";
                             var pinAriaLabel = $"{pinTitle}: {entry.DisplayName}";
-                            <li class="list-group-item bg-transparent text-light d-flex justify-content-between align-items-center">
-                                <span class="d-inline-flex align-items-center gap-2"><span class="tag-management-tag-name">@entry.DisplayName</span>@if (t.AssignmentCount > 0) { <span class="tag-count-info" title="Łączna liczba przypisań">@t.AssignmentCount</span> }</span>
-                                <span class="d-flex gap-2">
+                            <li class="list-group-item bg-transparent text-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <span class="tag-management-tag-entry d-inline-flex align-items-center gap-2"><span class="tag-management-tag-name">@entry.DisplayName</span>@if (t.AssignmentCount > 0) { <span class="tag-count-info" title="Łączna liczba przypisań">@t.AssignmentCount</span> }</span>
+                                <span class="d-flex flex-wrap gap-2">
                                     <button type="button" class="btn btn-outline-light btn-sm tag-pin-button @pinClass" title="@pinTitle" aria-label="@pinAriaLabel" aria-pressed="@t.IsPinned" @onclick="() => ToggleTagPin(t)"><AppIcon Name="pin" /></button>
                                     <button class="btn btn-outline-light btn-sm" title="Edytuj tag" @onclick="() => EditTag(t)">Edytuj</button>
                                     <button class="btn btn-outline-danger btn-sm" title="Usuń tag" @onclick="() => DeleteTag(t)">Usuń</button>

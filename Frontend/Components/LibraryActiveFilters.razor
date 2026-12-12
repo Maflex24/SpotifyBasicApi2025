@@ -1,0 +1,58 @@
+@if (Chips.Count > 0 || Pending || RefreshPending)
+{
+    <section class="active-library-filters mb-3" aria-label="@Label">
+        <span class="active-library-filters-label" role="status">
+            @(Pending ? "Oczekuje zastosowania:" : RefreshPending ? "Wyniki po zmianie tagów" : "Aktywne filtry:")
+        </span>
+        <div class="active-library-filter-chips">
+            @foreach (var chip in expanded ? Chips : Chips.Take(VisibleChipCount))
+            {
+                <button type="button" class="@chip.CssClass" title="Usuń filtr: @chip.Label"
+                        aria-label="Usuń filtr: @chip.Label" @onclick="() => ClearAsync(chip)">
+                    <span>@chip.Label</span><span class="active-library-filter-chip-remove" aria-hidden="true">×</span>
+                </button>
+            }
+            @if (Chips.Count > VisibleChipCount)
+            {
+                var hiddenCount = Chips.Count - VisibleChipCount;
+                <button type="button" class="active-library-filter-chip library-filter-more-chips" aria-expanded="@(expanded ? "true" : "false")"
+                        aria-label="@(expanded ? "Zwiń listę filtrów" : $"Pokaż pozostałe filtry ({hiddenCount})")"
+                        @onclick="() => expanded = !expanded">
+                    @(expanded ? "Zwiń" : $"+{hiddenCount}")
+                </button>
+            }
+        </div>
+        @if ((Pending || RefreshPending) && OnApply.HasDelegate)
+        {
+            <button type="button" class="btn btn-sm album-action-button album-action-apply active-library-filters-apply @(RefreshPending ? "library-apply-pending" : null)"
+                    disabled="@ApplyDisabled" @onclick="OnApply">
+                <AppIcon Name="apply" /><span>@(RefreshPending ? "Zastosuj" : "Filtruj")</span>
+            </button>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ActiveFilterChip> Chips { get; set; } = [];
+    [Parameter] public string Label { get; set; } = "Aktywne filtry";
+    [Parameter] public bool Pending { get; set; }
+    [Parameter] public bool RefreshPending { get; set; }
+    [Parameter] public bool ApplyDisabled { get; set; }
+    [Parameter] public EventCallback OnApply { get; set; }
+    [Parameter] public EventCallback OnChipCleared { get; set; }
+
+    private const int VisibleChipCount = 3;
+    private bool expanded;
+
+    protected override void OnParametersSet()
+    {
+        if (Chips.Count <= VisibleChipCount)
+            expanded = false;
+    }
+
+    private async Task ClearAsync(ActiveFilterChip chip)
+    {
+        await chip.ClearAsync();
+        await OnChipCleared.InvokeAsync();
+    }
+}

@@ -14,170 +14,141 @@
 <PageTitle>Library Manager - Utwory</PageTitle>
 
 <div class="container-fluid py-3">
-    <div class="library-controls-sentinel" @ref="controlsSentinel" aria-hidden="true"></div>
-    <div class="library-controls-dock @(ControlsCollapsed ? "is-collapsed" : string.Empty)">
-    @if (ControlsCollapsed)
-    {
-        <div class="library-controls-toggle-row"><button type="button" class="library-controls-toggle" title="Pokaż filtry utworów" aria-label="Pokaż filtry utworów" aria-expanded="false" @onclick="ToggleControlsVisibility"><span aria-hidden="true">▼</span></button></div>
-    }
-    else
-    {
-        @if (controlsPastAnchor)
-        {
-            <div class="library-controls-toggle-row"><button type="button" class="library-controls-toggle" title="Zwiń filtry utworów" aria-label="Zwiń filtry utworów" aria-expanded="true" @onclick="ToggleControlsVisibility"><span aria-hidden="true">▲</span></button></div>
-        }
-
-    <section class="library-toolbar" aria-label="Filtry i akcje utworów">
-        <div class="library-toolbar-heading"><h4 class="mb-0">Utwory <span class="library-results-count">@GetResultCountText(total, "utwór", "utwory", "utworów")</span></h4></div>
-        <div class="library-search-group"><input class="form-control form-control-sm input-dark" type="text" placeholder="Szukaj (AND)" @bind="LocalSearch" @bind:event="oninput" /></div>
-        <div class="library-filter-fields">
-            <select class="form-select form-select-sm w-auto select-dark" @bind="SortKeySelection">
-                <option value="name">Nazwa</option>
-                <option value="album">Album</option>
-                <option value="artists">Wykonawcy</option>
-                <option value="popularity">Popularność</option>
-                <option value="weight" disabled="@(TagSortCandidates.Length == 0)">Waga tagu</option>
-                <option value="tagAdded" disabled="@(TagSortCandidates.Length == 0)">Data przypisania tagu</option>
-                <option value="year">Rok</option>
-            </select>
-            @if (sortKey != "weight" || !tagWeightSelection.Priority)
-            {
-                <select class="form-select form-select-sm w-auto select-dark" @bind="sortOrder">
-                    <option value="asc">@(sortKey == "tagAdded" ? "Od najstarszych" : "Rosnąco")</option>
-                    <option value="desc">@(sortKey == "tagAdded" ? "Od najnowszych" : "Malejąco")</option>
-                </select>
-            }
-            @if (sortKey == "tagAdded")
-            {
-                <TagDateSortSelect Tags="@TagSortOptions" @bind-Value="TagDateSelection" />
-            }
-            else if (sortKey == "weight")
-            {
-                <TagWeightSortSelect Tags="@TagSortOptions" Order="@sortOrder" @bind-Value="tagWeightSelection" @bind-Value:after="SaveToStore" />
-            }
-
-
-            <select class="form-select form-select-sm w-auto select-dark" @bind="selectedArtistId">
-                <option value="">Wszyscy wykonawcy</option>
-                @foreach (var ar in availableArtists)
-                {
-                    <option value="@ar.Id">@ar.Name</option>
-                }
-            </select>
-
-            <select class="form-select form-select-sm select-dark" style="width: 160px;" @bind="selectedAlbumId">
-                <option value="">Wszystkie albumy</option>
-                @foreach (var al in availableAlbums)
-                {
-                    <option value="@al.Id">@al.Name</option>
-                }
-            </select>
-            <input type="number" class="form-control form-control-sm input-dark" style="width: 110px;" placeholder="Rok" aria-label="Rok wydania" @bind="selectedYear" />
-
-
+    @{ var activeFilterChips = GetActiveFilterChips(); }
+    <section class="library-controls-dock library-filter-toolbar mb-2" aria-label="Filtry i akcje utworów">
+        <div class="library-filter-toolbar-heading">
+            <h4 class="mb-0">Utwory <span class="library-results-count">@GetResultCountText(total, "utwór", "utwory", "utworów")</span></h4>
         </div>
-        <div class="library-toolbar-actions">
-            <button class="btn btn-sm album-action-button album-action-muted" title="Wyczyść wszystkie filtry" @onclick="ResetFilters"><AppIcon Name="reset" /><span class="album-action-label">Resetuj</span></button>
-            <button class="btn btn-sm album-action-button album-action-apply @(pendingTags.Any ? "library-apply-pending" : null)" disabled="@(!CanApplyTagDateSort || isLoading)" title="Zastosuj filtry" @onclick="ApplyFiltersAsync"><AppIcon Name="apply" /><span class="album-action-label">Zastosuj</span></button>
-            <button class="btn btn-sm album-action-button album-action-muted" title="Pokaż lub ukryj filtry tagów" aria-expanded="@showTagFilters" @onclick="ToggleTagFilters"><AppIcon Name="tag" /><span class="album-action-label">Tagi</span><span class="album-action-state" aria-hidden="true">@(showTagFilters ? "▼" : "▶")</span></button>
-        </div>
-        <div class="library-playback-actions"><button class="btn btn-sm album-action-button album-action-play-all" title="@(PaginationPaused ? "Odtwórz wczytane utwory" : "Odtwórz bieżące wyniki")" @onclick="PlayFiltered"><AppIcon Name="play" /><span class="album-action-label">@(PaginationPaused ? "Odtwórz wczytane" : "Odtwórz")</span></button></div>
-    </section>
-
-    <section class="saved-filters-panel" aria-labelledby="tracks-saved-filters-heading">
-            <h5 id="tracks-saved-filters-heading" class="saved-filters-heading">Zapisane filtry</h5>
-            <div class="saved-filters-fields">
-            <select class="form-select form-select-sm w-auto select-dark" @bind="selectedSavedFilterId">
-                <option value="">Wybierz filtr...</option>
-                @foreach (var f in savedFilters)
-                {
-                    <option value="@f.Id.ToString()">@f.Name</option>
-                }
-            </select>
-            <input class="form-control form-control-sm input-dark" placeholder="Nazwa filtra" @bind="newFilterName" />
-            </div>
-            <div class="saved-filters-actions">
-            <button class="btn btn-sm album-action-button album-action-save" title="Zapisz jako nowy" @onclick="SaveCurrentFilter"><AppIcon Name="save" /><span class="album-action-label">Zapisz</span></button>
-            <button class="btn btn-sm album-action-button album-action-muted" title="Zastosuj wybrany" @onclick="ApplySelectedFilter"><AppIcon Name="load" /><span class="album-action-label">Wczytaj</span></button>
-            <button class="btn btn-sm album-action-button album-action-warning" title="Zmień nazwę / nadpisz" @onclick="RenameSelectedFilter"><AppIcon Name="edit" /><span class="album-action-label">Zmień nazwę</span></button>
-            <button class="btn btn-sm album-action-button album-action-danger" title="Usuń wybrany" @onclick="DeleteSelectedFilter"><AppIcon Name="delete" /><span class="album-action-label">Usuń</span></button>
-            </div>
-    </section>
-
-        @if (showTagFilters)
-        {
-            <section class="library-tag-filters" aria-label="Filtry tagów">
-                <div class="input-group input-group-sm tag-filter-search">
-                    <input class="form-control input-dark" type="search" placeholder="Szukaj tagu" aria-label="Szukaj w filtrach tagów" @bind="tagSearch" @bind:event="oninput" />
-                    @if (!string.IsNullOrWhiteSpace(tagSearch))
-                    {
-                        <button type="button" class="btn btn-outline-light" title="Wyczyść wyszukiwanie tagów" aria-label="Wyczyść wyszukiwanie tagów" @onclick="ClearTagSearch">×</button>
-                    }
-                </div>
-                <div class="d-flex flex-column gap-1 flex-fill">
-                    @if (showTagsGrouped)
-                    {
-                        <div class="tag-groups-container mt-2">
-                        @foreach (var group in GetGroupedTags())
+        <div class="library-filter-command-row">
+            <div class="library-filter-search"><input class="form-control form-control-sm input-dark" type="search" aria-label="Szukaj utworu" placeholder="Szukaj (AND)" @bind="LocalSearch" @bind:event="oninput" /></div>
+            <LibraryFilterDrawer Title="Filtry utworów" ActiveChips="activeFilterChips"
+                                 ApplyDisabled="@(!CanApplyTagDateSort || isLoading)" RefreshPending="pendingTags.Any"
+                                 OnReset="ResetFilters" OnApply="ApplyFiltersAsync">
+                <Tags>
+                    <div class="input-group input-group-sm tag-filter-search">
+                        <input class="form-control input-dark" type="search" placeholder="Szukaj tagu" aria-label="Szukaj w filtrach tagów" @bind="tagSearch" @bind:event="oninput" />
+                        @if (!string.IsNullOrWhiteSpace(tagSearch))
                         {
-                            <section class="tag-group" aria-label="Kategoria tagów: @group.Name">
-                                <h6 class="tag-group-heading">@if (group.IsPinnedGroup) { <AppIcon Name="pin" Class="tag-pin-icon" /> }@group.Name</h6>
-                                <div class="tag-chips-container">
-                                @foreach (var t in group.Tags)
-                                {
-                                    var state = GetTagState(t.Id);
-                                    var css = state == 1 ? "tag-include" : state == 2 ? "tag-exclude" : "tag-none";
-                                    var count = GetTagCount(t.Id);
-                                    <TagFilterChip TagId="@t.Id" Name="@t.Name" Count="@count" State="@state" IsPinnedShortcut="@group.IsPinnedGroup" Rule="@GetTagStrengthRule(t.Id)" CycleState="CycleTagState" CycleOperator="CycleTagStrengthOperator" StrengthChanged="SetTagStrength" />
-                                }
-                                </div>
-                            </section>
+                            <button type="button" class="btn btn-outline-light" title="Wyczyść wyszukiwanie tagów" aria-label="Wyczyść wyszukiwanie tagów" @onclick="ClearTagSearch">×</button>
                         }
-                        </div>
-                    }
-                    else
-                    {
-                    <div class="tag-chips-container mt-2">
-                    @foreach (var t in GetVisibleTags())
-                            {
-                                var state = GetTagState(t.Id);
-                                var css = state == 1 ? "tag-include" : state == 2 ? "tag-exclude" : "tag-none";
-                                var count = GetTagCount(t.Id);
-                                <TagFilterChip TagId="@t.Id" Name="@t.Name" Count="@count" State="@state" IsPinnedShortcut="@t.IsPinnedShortcut" Rule="@GetTagStrengthRule(t.Id)" CycleState="CycleTagState" CycleOperator="CycleTagStrengthOperator" StrengthChanged="SetTagStrength" />
-                            }
-                        </div>
-                    }
+                    </div>
                     <div class="tag-filter-controls">
                         <button type="button" class="tag-mode-chip tag-include" title="Tryb łączenia włączonych tagów" aria-label="Tryb łączenia włączonych tagów: @((includeMode == "and") ? "AND" : "OR")" @onclick="ToggleIncludeMode"><span>Włączone</span><strong>@((includeMode == "and") ? "AND" : "OR")</strong></button>
                         <button type="button" class="tag-mode-chip tag-exclude" title="Tryb łączenia wykluczonych tagów" aria-label="Tryb łączenia wykluczonych tagów: @((excludeMode == "and") ? "AND" : "OR")" @onclick="ToggleExcludeMode"><span>Wykluczone</span><strong>@((excludeMode == "and") ? "AND" : "OR")</strong></button>
                         <button type="button" class="tag-layout-toggle" title="@(showTagsGrouped ? "Pokaż płaską listę tagów" : "Pogrupuj tagi według kategorii")" aria-label="@(showTagsGrouped ? "Pokaż płaską listę tagów" : "Pogrupuj tagi według kategorii")" aria-pressed="@showTagsGrouped" @onclick="ToggleTagLayout"><span>@(showTagsGrouped ? "Lista tagów" : "Pogrupuj tagi")</span><strong aria-hidden="true">@(showTagsGrouped ? "≡" : "▦")</strong></button>
                         <label class="tag-visibility-toggle"><input type="checkbox" @bind="showUnassignedTags" @bind:after="SaveTagVisibility" /> <span>Pokaż nieprzypisane tagi</span></label>
                     </div>
-                    </div>
-                </section>
-            }
-    }
-    </div>
+                    @if (showTagsGrouped)
+                    {
+                        <div class="tag-groups-container">
+                            @foreach (var group in GetGroupedTags())
+                            {
+                                <section class="tag-group" aria-label="Kategoria tagów: @group.Name">
+                                    <h6 class="tag-group-heading">
+                                        @if (group.IsPinnedGroup)
+                                        {
+                                            <AppIcon Name="pin" Class="tag-pin-icon" />
+                                        }
+                                        @group.Name
+                                    </h6>
+                                    <div class="tag-chips-container">
+                                        @foreach (var tag in group.Tags)
+                                        {
+                                            <TagFilterChip TagId="@tag.Id" Name="@tag.Name" Count="@GetTagCount(tag.Id)" State="@GetTagState(tag.Id)"
+                                                           IsPinnedShortcut="@group.IsPinnedGroup" Rule="@GetTagStrengthRule(tag.Id)"
+                                                           CycleState="CycleTagState" CycleOperator="CycleTagStrengthOperator" StrengthChanged="SetTagStrength" />
+                                        }
+                                    </div>
+                                </section>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="tag-chips-container">
+                            @foreach (var tag in GetVisibleTags())
+                            {
+                                <TagFilterChip TagId="@tag.Id" Name="@tag.Name" Count="@GetTagCount(tag.Id)" State="@GetTagState(tag.Id)"
+                                               IsPinnedShortcut="@tag.IsPinnedShortcut" Rule="@GetTagStrengthRule(tag.Id)"
+                                               CycleState="CycleTagState" CycleOperator="CycleTagStrengthOperator" StrengthChanged="SetTagStrength" />
+                            }
+                        </div>
+                    }
+                </Tags>
+                <Criteria>
+                    <div class="library-filter-fields">
+                        <select class="form-select form-select-sm select-dark" aria-label="Wykonawca" @bind="selectedArtistId">
+                            <option value="">Wszyscy wykonawcy</option>
+                            @foreach (var ar in availableArtists)
+                            {
+                                <option value="@ar.Id">@ar.Name</option>
+                            }
+                        </select>
 
-    @{
-        var activeFilterChips = GetActiveFilterChips();
-    }
-    @if (activeFilterChips.Count > 0 || FiltersPending || pendingTags.Any)
-    {
-        <section class="active-library-filters mb-3" aria-label="Aktywne filtry utworów">
-            <span class="active-library-filters-label">@(FiltersPending ? "Oczekuje zastosowania:" : pendingTags.Any ? "Wyniki po zmianie tagów" : "Aktywne filtry:")</span>
-            <div class="active-library-filter-chips">
-                @foreach (var chip in activeFilterChips)
-                {
-                    <button type="button" class="@chip.CssClass" title="Usuń filtr: @chip.Label" @onclick="chip.ClearAsync"><span>@chip.Label</span><span class="active-library-filter-chip-remove" aria-hidden="true">×</span></button>
-                }
-            </div>
-            @if (FiltersPending || pendingTags.Any)
-            {
-                <button type="button" class="btn btn-sm album-action-button album-action-apply active-library-filters-apply" disabled="@(!CanApplyTagDateSort || isLoading)" @onclick="ApplyFiltersAsync"><AppIcon Name="apply" /><span>@(pendingTags.Any ? "Zastosuj" : "Filtruj")</span></button>
-            }
-        </section>
-    }
+                        <select class="form-select form-select-sm select-dark" aria-label="Album" @bind="selectedAlbumId">
+                            <option value="">Wszystkie albumy</option>
+                            @foreach (var al in availableAlbums)
+                            {
+                                <option value="@al.Id">@al.Name</option>
+                            }
+                        </select>
+                        <input type="number" class="form-control form-control-sm input-dark" placeholder="Rok" aria-label="Rok wydania" @bind="selectedYear" />
+                    </div>
+                </Criteria>
+                <Sorting>
+                    <div class="library-filter-fields">
+                        <select class="form-select form-select-sm select-dark" aria-label="Sortuj według" @bind="SortKeySelection">
+                            <option value="name">Nazwa</option>
+                            <option value="album">Album</option>
+                            <option value="artists">Wykonawcy</option>
+                            <option value="popularity">Popularność</option>
+                            <option value="weight" disabled="@(TagSortCandidates.Length == 0)">Waga tagu</option>
+                            <option value="tagAdded" disabled="@(TagSortCandidates.Length == 0)">Data przypisania tagu</option>
+                            <option value="year">Rok</option>
+                        </select>
+                        @if (sortKey != "weight" || !tagWeightSelection.Priority)
+                        {
+                            <select class="form-select form-select-sm select-dark" aria-label="Kierunek sortowania" @bind="sortOrder">
+                                <option value="asc">@(sortKey == "tagAdded" ? "Od najstarszych" : "Rosnąco")</option>
+                                <option value="desc">@(sortKey == "tagAdded" ? "Od najnowszych" : "Malejąco")</option>
+                            </select>
+                        }
+                        @if (sortKey == "tagAdded")
+                        {
+                            <TagDateSortSelect Tags="@TagSortOptions" @bind-Value="TagDateSelection" />
+                        }
+                        else if (sortKey == "weight")
+                        {
+                            <TagWeightSortSelect Tags="@TagSortOptions" Order="@sortOrder" @bind-Value="tagWeightSelection" @bind-Value:after="SaveToStore" />
+                        }
+                    </div>
+                </Sorting>
+                <Saved>
+                    <div class="library-filter-fields">
+                        <select class="form-select form-select-sm select-dark" aria-label="Wybierz zapisany filtr" @bind="selectedSavedFilterId">
+                            <option value="">Wybierz filtr...</option>
+                            @foreach (var f in savedFilters)
+                            {
+                                <option value="@f.Id.ToString()">@f.Name</option>
+                            }
+                        </select>
+                        <input class="form-control form-control-sm input-dark" placeholder="Nazwa filtra" aria-label="Nazwa filtra" @bind="newFilterName" />
+                    </div>
+                    <div class="library-filter-actions">
+                        <button class="btn btn-sm album-action-button album-action-save" title="Zapisz jako nowy" @onclick="SaveCurrentFilter"><AppIcon Name="save" /><span>Zapisz</span></button>
+                        <button class="btn btn-sm album-action-button album-action-muted" title="Zastosuj wybrany" @onclick="ApplySelectedFilter"><AppIcon Name="load" /><span>Wczytaj</span></button>
+                        <button class="btn btn-sm album-action-button album-action-warning" title="Zmień nazwę / nadpisz" @onclick="RenameSelectedFilter"><AppIcon Name="edit" /><span>Zmień nazwę</span></button>
+                        <button class="btn btn-sm album-action-button album-action-danger" title="Usuń wybrany" @onclick="DeleteSelectedFilter"><AppIcon Name="delete" /><span>Usuń</span></button>
+                    </div>
+                </Saved>
+            </LibraryFilterDrawer>
+            <button class="btn btn-sm album-action-button album-action-play-all" title="@(PaginationPaused ? "Odtwórz wczytane utwory" : "Odtwórz bieżące wyniki")" @onclick="PlayFiltered"><AppIcon Name="play" /><span>@(PaginationPaused ? "Odtwórz wczytane" : "Odtwórz")</span></button>
+        </div>
+    </section>
+
+    <LibraryActiveFilters Chips="activeFilterChips" Label="Aktywne filtry utworów" Pending="FiltersPending"
+                          RefreshPending="pendingTags.Any" ApplyDisabled="@(!CanApplyTagDateSort || isLoading)"
+                          OnApply="ApplyFiltersAsync" OnChipCleared="StateHasChanged" />
 
     @if (showTrackTagging && taggingTrackId != null)
     {
@@ -351,7 +322,6 @@
     private int? selectedYear;
     private List<Track> tracks = new();
     private List<Track> filteredTracks = new();
-    private bool showTagFilters = true;
     private bool showTrackTagging = false;
     private string? taggingTrackId;
     private readonly PendingTagChanges pendingTags = new();
@@ -365,11 +335,7 @@
     private bool PaginationPaused => hasMore && pendingTags.AffectsPagination;
     private ElementReference containerRef;
     private ElementReference sentinelRef;
-    private ElementReference controlsSentinel;
     private DotNetObjectReference<Tracks>? dotNetRef;
-    private bool controlsPastAnchor;
-    private bool controlsManuallyCollapsed;
-    private bool ControlsCollapsed => controlsPastAnchor && controlsManuallyCollapsed;
     private List<TagDto> availableTags = new();
     private List<TagGroupDto> tagGroups = new();
     private Dictionary<long, int> tagCounts = new();
@@ -460,16 +426,22 @@
     {
         var chips = new List<ActiveFilterChip>();
         if (!string.IsNullOrWhiteSpace(localSearch)) chips.Add(new($"Szukaj: {localSearch}", "active-library-filter-chip", () => { localSearch = null; return Task.CompletedTask; }));
-        if (!string.IsNullOrWhiteSpace(selectedArtistId)) chips.Add(new($"Wykonawca: {availableArtists.FirstOrDefault(a => a.Id == selectedArtistId)?.Name ?? selectedArtistId}", "active-library-filter-chip", () => { selectedArtistId = null; return Task.CompletedTask; }));
-        if (!string.IsNullOrWhiteSpace(selectedAlbumId)) chips.Add(new($"Album: {availableAlbums.FirstOrDefault(a => a.Id == selectedAlbumId)?.Name ?? selectedAlbumId}", "active-library-filter-chip", () => { selectedAlbumId = null; return Task.CompletedTask; }));
-        if (selectedYear.HasValue) chips.Add(new($"Rok: {selectedYear}", "active-library-filter-chip", () => { selectedYear = null; return Task.CompletedTask; }));
-        if (sortKey != "name" || sortOrder != "asc") chips.Add(new(sortKey == "tagAdded" ? TagDateSortLabel : sortKey == "weight" ? tagWeightSelection.Label(TagSortOptions, sortOrder) : $"Sortowanie: {sortKey} ({sortOrder})", "active-library-filter-chip", () => { sortKey = "name"; sortOrder = "asc"; return Task.CompletedTask; }));
-        foreach (var id in includeTagIds) { var name = availableTags.FirstOrDefault(t => t.Id == id)?.Name ?? id.ToString(); chips.Add(new($"Włącz: {name} ({includeMode.ToUpperInvariant()})", "active-library-filter-chip active-library-filter-chip-include", () => { includeTagIds.Remove(id); return Task.CompletedTask; })); }
-        foreach (var id in excludeTagIds) { var name = availableTags.FirstOrDefault(t => t.Id == id)?.Name ?? id.ToString(); chips.Add(new($"Wyklucz: {name} ({excludeMode.ToUpperInvariant()})", "active-library-filter-chip active-library-filter-chip-exclude", () => { excludeTagIds.Remove(id); return Task.CompletedTask; })); }
+        if (!string.IsNullOrWhiteSpace(selectedArtistId)) chips.Add(new($"Wykonawca: {availableArtists.FirstOrDefault(a => a.Id == selectedArtistId)?.Name ?? selectedArtistId}", "active-library-filter-chip", () => { selectedArtistId = null; return Task.CompletedTask; }, LibraryFilterSection.Criteria));
+        if (!string.IsNullOrWhiteSpace(selectedAlbumId)) chips.Add(new($"Album: {availableAlbums.FirstOrDefault(a => a.Id == selectedAlbumId)?.Name ?? selectedAlbumId}", "active-library-filter-chip", () => { selectedAlbumId = null; return Task.CompletedTask; }, LibraryFilterSection.Criteria));
+        if (selectedYear.HasValue) chips.Add(new($"Rok: {selectedYear}", "active-library-filter-chip", () => { selectedYear = null; return Task.CompletedTask; }, LibraryFilterSection.Criteria));
+        if (sortKey != "name" || sortOrder != "asc") chips.Add(new(sortKey == "tagAdded" ? TagDateSortLabel : sortKey == "weight" ? tagWeightSelection.Label(TagSortOptions, sortOrder) : $"Sortowanie: {sortKey} ({sortOrder})", "active-library-filter-chip", () => { sortKey = "name"; sortOrder = "asc"; return Task.CompletedTask; }, LibraryFilterSection.Sorting));
+        foreach (var id in includeTagIds) { var name = availableTags.FirstOrDefault(t => t.Id == id)?.Name ?? id.ToString(); chips.Add(new($"Włącz: {name} ({includeMode.ToUpperInvariant()})", "active-library-filter-chip active-library-filter-chip-include", () => { includeTagIds.Remove(id); return Task.CompletedTask; }, LibraryFilterSection.Tags)); }
+        foreach (var id in excludeTagIds) { var name = availableTags.FirstOrDefault(t => t.Id == id)?.Name ?? id.ToString(); chips.Add(new($"Wyklucz: {name} ({excludeMode.ToUpperInvariant()})", "active-library-filter-chip active-library-filter-chip-exclude", () => { excludeTagIds.Remove(id); return Task.CompletedTask; }, LibraryFilterSection.Tags)); }
+
+        if (long.TryParse(selectedTagFilter, out var selectedTagId))
+        {
+            var name = availableTags.FirstOrDefault(tag => tag.Id == selectedTagId)?.Name ?? selectedTagFilter;
+            chips.Add(new($"Tag: {name}", "active-library-filter-chip active-library-filter-chip-include",
+                () => { selectedTagFilter = null; return Task.CompletedTask; }, LibraryFilterSection.Tags));
+        }
         return chips;
     }
 
-    private sealed record ActiveFilterChip(string Label, string CssClass, Func<Task> ClearAsync);
     private sealed record TrackFilterSnapshot(string SortKey, string SortOrder, string? SelectedTagFilter, string? SelectedTagSort, string? SelectedArtistId, string? SelectedAlbumId, int? SelectedYear, string? LocalSearch, string IncludeMode, string ExcludeMode, long[] IncludeTagIds, long[] ExcludeTagIds, TagStrengthFilterRule[] IncludeTagStrengths, TagStrengthFilterRule[] ExcludeTagStrengths)
     {
         public string TagDateMode { get; init; } = "single";
@@ -1144,7 +1116,6 @@
             dotNetRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("infiniteScroll.observe", containerRef, sentinelRef, dotNetRef);
             await JS.InvokeVoidAsync("tagSync.register", dotNetRef, nameof(OnTagsEvent));
-            await JS.InvokeVoidAsync("libraryControls.observe", controlsSentinel, dotNetRef);
         }
         catch { }
     }
@@ -1155,7 +1126,6 @@
         try { pollCts?.Cancel(); } catch { }
         pollCts?.Dispose();
         try { _ = JS.InvokeVoidAsync("infiniteScroll.disconnect"); } catch { }
-        try { _ = JS.InvokeVoidAsync("libraryControls.disconnect"); } catch { }
         try { if (dotNetRef != null) { _ = JS.InvokeVoidAsync("tagSync.unregister", dotNetRef); } } catch { }
         try { dotNetRef?.Dispose(); } catch { }
     }
@@ -1206,21 +1176,6 @@
     [JSInvokable]
     public Task OnTagsEvent(string itemType, string spotifyItemId, List<TagBadge> tags) =>
         ApplyTaggedTrackState(new TagAssignmentState { ItemType = itemType, SpotifyItemId = spotifyItemId, Tags = tags });
-
-    [JSInvokable]
-    public Task SetControlsPastAnchor(bool isPastAnchor)
-    {
-        if (controlsPastAnchor == isPastAnchor)
-            return Task.CompletedTask;
-
-        controlsPastAnchor = isPastAnchor;
-        if (!controlsPastAnchor)
-            controlsManuallyCollapsed = false;
-
-        return InvokeAsync(StateHasChanged);
-    }
-
-    private void ToggleControlsVisibility() => controlsManuallyCollapsed = !ControlsCollapsed;
 
     private sealed class PlaybackState { public PlaybackItem? Item { get; set; } }
     private sealed class PlaybackItem { public string Id { get; set; } = string.Empty; public string? Uri { get; set; } }
@@ -1282,8 +1237,6 @@
 
     private void ToggleIncludeMode() { includeMode = includeMode == "and" ? "or" : "and"; }
     private void ToggleExcludeMode() { excludeMode = excludeMode == "and" ? "or" : "and"; }
-    private async Task ToggleTagFilters() { showTagFilters = !showTagFilters; await SaveToStore(); }
-
     private async Task LoadTagLayout()
     {
         showTagsGrouped = await Store.GetItemAsync<bool?>(TagLayoutStoreKey) ?? false;
@@ -1366,7 +1319,6 @@
             excludeTagStrengths = TagStrengthFilters.Capture(excludeTagIds, tagStrengthFilters),
             includeMode,
             excludeMode,
-            showTagFilters
         };
         await Store.SetItemAsync("filters:tracks", state);
     }
@@ -1391,7 +1343,6 @@
         excludeTagIds = state.excludeTagIds != null ? new HashSet<long>(state.excludeTagIds) : excludeTagIds;
         tagStrengthFilters = TagStrengthFilters.Restore((state.includeTagStrengths ?? Array.Empty<TagStrengthFilterRule>()).Concat(state.excludeTagStrengths ?? Array.Empty<TagStrengthFilterRule>()), includeTagIds, excludeTagIds);
 
-        showTagFilters = state.showTagFilters ?? showTagFilters;
 
         ApplyLocalFilter();
     }
@@ -1409,7 +1360,7 @@
     private sealed class ArtistOption { public string Id { get; set; } = string.Empty; public string Name { get; set; } = string.Empty; }
     private sealed class AlbumOption { public string Id { get; set; } = string.Empty; public string Name { get; set; } = string.Empty; }
     private sealed class SimpleArtist { public string Id { get; set; } = string.Empty; public string Name { get; set; } = string.Empty; }
-    private sealed class TracksState { public string? sortKey { get; set; } public string? sortOrder { get; set; } public string? selectedTagFilter { get; set; } public string? selectedTagSort { get; set; } public string? tagDateMode { get; set; } public TagWeightSortSelection? tagWeightSelection { get; set; } public string? selectedArtistId { get; set; } public string? selectedAlbumId { get; set; } public int? selectedYear { get; set; } public string? localSearch { get; set; } public string? includeMode { get; set; } public string? excludeMode { get; set; } public long[]? includeTagIds { get; set; } public long[]? excludeTagIds { get; set; } public TagStrengthFilterRule[]? includeTagStrengths { get; set; } public TagStrengthFilterRule[]? excludeTagStrengths { get; set; } public bool? showTagFilters { get; set; } }
+    private sealed class TracksState { public string? sortKey { get; set; } public string? sortOrder { get; set; } public string? selectedTagFilter { get; set; } public string? selectedTagSort { get; set; } public string? tagDateMode { get; set; } public TagWeightSortSelection? tagWeightSelection { get; set; } public string? selectedArtistId { get; set; } public string? selectedAlbumId { get; set; } public int? selectedYear { get; set; } public string? localSearch { get; set; } public string? includeMode { get; set; } public string? excludeMode { get; set; } public long[]? includeTagIds { get; set; } public long[]? excludeTagIds { get; set; } public TagStrengthFilterRule[]? includeTagStrengths { get; set; } public TagStrengthFilterRule[]? excludeTagStrengths { get; set; } }
 
     private sealed class TagCountDto { public long id { get; set; } public string name { get; set; } = string.Empty; public int count { get; set; } }
 
