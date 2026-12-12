@@ -23,7 +23,7 @@
             <div class="library-filter-search"><input class="form-control form-control-sm input-dark" type="search" aria-label="Szukaj utworu" placeholder="Szukaj (AND)" @bind="LocalSearch" @bind:event="oninput" /></div>
             <LibraryFilterDrawer Title="Filtry utworów" ActiveChips="activeFilterChips"
                                  ApplyDisabled="@(!CanApplyTagDateSort || isLoading)" RefreshPending="pendingTags.Any"
-                                 OnReset="ResetFilters" OnApply="ApplyFiltersAsync">
+                                 OnReset="ResetFilters" OnResetSection="ResetFilterSection" OnApply="ApplyFiltersAsync">
                 <Tags>
                     <div class="input-group input-group-sm tag-filter-search">
                         <input class="form-control input-dark" type="search" placeholder="Szukaj tagu" aria-label="Szukaj w filtrach tagów" @bind="tagSearch" @bind:event="oninput" />
@@ -697,24 +697,45 @@
 
     private Task ResetFilters()
     {
-        sortKey = "name";
-        sortOrder = "asc";
-        selectedTagFilter = null;
-        selectedTagSort = null;
-        tagDateMode = "single";
-        tagWeightSelection = TagWeightSortSelection.All;
-        selectedArtistId = null;
-        selectedAlbumId = null;
-        selectedYear = null;
+        ResetFilterSection(LibraryFilterSection.Sorting);
+        ResetFilterSection(LibraryFilterSection.Criteria);
+        ResetTagFilters();
         LocalSearch = null;
+
+        return Task.CompletedTask;
+    }
+
+    private void ResetFilterSection(LibraryFilterSection section)
+    {
+        switch (section)
+        {
+            case LibraryFilterSection.Tags:
+                ResetTagFilters();
+                ClearTagSearch();
+                break;
+            case LibraryFilterSection.Criteria:
+                selectedArtistId = null;
+                selectedAlbumId = null;
+                selectedYear = null;
+                break;
+            case LibraryFilterSection.Sorting:
+                sortKey = "name";
+                sortOrder = "asc";
+                selectedTagSort = null;
+                tagDateMode = "single";
+                tagWeightSelection = TagWeightSortSelection.All;
+                break;
+        }
+    }
+
+    private void ResetTagFilters()
+    {
+        selectedTagFilter = null;
         includeTagIds.Clear();
         excludeTagIds.Clear();
         tagStrengthFilters.Clear();
         includeMode = "or";
         excludeMode = "or";
-
-        // Reset przygotowuje jedynie pusty stan roboczy.
-        return Task.CompletedTask;
     }
 
     private async Task ResetAndApplyFiltersAsync()

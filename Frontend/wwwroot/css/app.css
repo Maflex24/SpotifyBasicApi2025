@@ -1013,8 +1013,13 @@ html:has(.library-filter-drawer:modal) {
 }
 
 .library-filter-drawer-footer {
+    flex-wrap: wrap;
     border-top: 1px solid #303a4d;
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.library-filter-drawer-footer > .album-action-apply {
+    margin-inline-start: auto;
 }
 
 .library-filter-fields {

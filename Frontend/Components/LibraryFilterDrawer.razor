@@ -17,10 +17,14 @@
             <button type="button" class="btn btn-sm album-action-button album-action-muted library-filter-close"
                     aria-label="Zamknij filtry" autofocus @onclick="CloseAsync">×</button>
         </header>
-        @if (hasOpened)
+        @{
+            var sections = hasOpened ? GetSections() : null;
+            var current = sections?.FirstOrDefault(section => section.Key == selectedKey) ?? sections?.FirstOrDefault();
+            var resetSection = OnResetSection.HasDelegate && sections is { Count: > 1 }
+                && current is { Key: not LibraryFilterSection.Saved } ? current : null;
+        }
+        @if (sections is not null)
         {
-            var sections = GetSections();
-            var current = sections.FirstOrDefault(section => section.Key == selectedKey) ?? sections.FirstOrDefault();
             @if (sections.Count > 1)
             {
                 <nav class="library-filter-sections" aria-label="Sekcje filtrów">
@@ -46,14 +50,27 @@
                 </section>
             }
         }
-        @if (OnReset.HasDelegate || OnApply.HasDelegate)
+        @if (OnReset.HasDelegate || resetSection is not null || OnApply.HasDelegate)
         {
             <footer class="library-filter-drawer-footer">
-                @if (OnReset.HasDelegate)
+                @if (OnReset.HasDelegate || resetSection is not null)
                 {
-                    <button type="button" class="btn btn-sm album-action-button album-action-muted" @onclick="OnReset">
-                        <AppIcon Name="reset" /> Resetuj
-                    </button>
+                    <div class="library-filter-actions">
+                        @if (OnReset.HasDelegate)
+                        {
+                            <button type="button" class="btn btn-sm album-action-button album-action-muted" @onclick="OnReset">
+                                <AppIcon Name="reset" /> Resetuj wszystko
+                            </button>
+                        }
+                        @if (resetSection is not null)
+                        {
+                            <button type="button" class="btn btn-sm album-action-button album-action-muted"
+                                    aria-description="@resetSection.Label"
+                                    @onclick="() => OnResetSection.InvokeAsync(resetSection.Key)">
+                                Resetuj kartę
+                            </button>
+                        }
+                    </div>
                 }
                 @if (OnApply.HasDelegate)
                 {
@@ -75,6 +92,7 @@
     [Parameter] public bool RefreshPending { get; set; }
     [Parameter] public EventCallback OnApply { get; set; }
     [Parameter] public EventCallback OnReset { get; set; }
+    [Parameter] public EventCallback<LibraryFilterSection> OnResetSection { get; set; }
     [Parameter] public string CriteriaLabel { get; set; } = "Zakres";
     [Parameter] public RenderFragment? Criteria { get; set; }
     [Parameter] public RenderFragment? Tags { get; set; }

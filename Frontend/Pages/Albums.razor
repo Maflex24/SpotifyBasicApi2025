@@ -50,7 +50,8 @@
             }
             <LibraryFilterDrawer Title="Filtry albumów" ActiveChips="activeFilterChips"
                                  ApplyDisabled="@(!CanApplyTagDateSort || isLoadingAlbums)" RefreshPending="pendingTags.Any"
-                                 OnReset="ResetFilters" OnApply="ApplyFiltersAsync" ShowGenres="@(!IsBlindMode)">
+                                 OnReset="ResetFilters" OnResetSection="ResetFilterSectionAsync"
+                                 OnApply="ApplyFiltersAsync" ShowGenres="@(!IsBlindMode)">
                 <Tags>
                     <div class="input-group input-group-sm tag-filter-search">
                         <input class="form-control input-dark" type="search" placeholder="Szukaj tagu" aria-label="Szukaj w filtrach tagów" @bind="tagSearch" @bind:event="oninput" />
@@ -1812,20 +1813,15 @@
         await ReloadAppliedAlbumsAsync();
     }
 
-    private async Task ResetFilters()
+    private Task ResetFilters()
     {
         ClearRandomSelection();
-        sortKey = "name";
-        sortOrder = "asc";
-        selectedTagFilter = null;
-        selectedTagSort = null;
-        tagDateMode = "single";
-        tagWeightSelection = TagWeightSortSelection.All;
+        ResetSorting();
+        ResetTagFilters();
         includeArtistIds.Clear();
         excludeArtistIds.Clear();
         includeGenres.Clear();
         excludeGenres.Clear();
-        includeArtistTags = false;
         collapsedArtistGroupIds.Clear();
         if (!pendingTags.Any)
         {
@@ -1834,15 +1830,60 @@
             artistCatalogErrors.Clear();
         }
         localSearch = null;
+        fromYear = null;
+        toYear = null;
+
+        return SaveToStore();
+    }
+
+    private Task ResetFilterSectionAsync(LibraryFilterSection section)
+    {
+        switch (section)
+        {
+            case LibraryFilterSection.Tags:
+                ResetTagFilters();
+                ClearTagSearch();
+                break;
+            case LibraryFilterSection.Artists:
+                ClearArtistSearch();
+                return ClearAlbumArtistFiltersAsync();
+            case LibraryFilterSection.Genres:
+                ClearGenreSearch();
+                return ClearAlbumGenreFiltersAsync();
+            case LibraryFilterSection.Years:
+                fromYear = null;
+                toYear = null;
+                break;
+            case LibraryFilterSection.Sorting:
+                ResetSorting();
+                groupByArtist = false;
+                break;
+            default:
+                return Task.CompletedTask;
+        }
+
+        return MarkFiltersDirtyAsync();
+    }
+
+    private void ResetTagFilters()
+    {
+        selectedTagFilter = null;
+        includeArtistTags = false;
         includeTagIds.Clear();
         excludeTagIds.Clear();
         tagStrengthFilters.Clear();
         includeMode = "or";
         excludeMode = "or";
-        fromYear = null;
-        toYear = null;
+        RefreshAvailableTags();
+    }
 
-        await SaveToStore();
+    private void ResetSorting()
+    {
+        sortKey = "name";
+        sortOrder = "asc";
+        selectedTagSort = null;
+        tagDateMode = "single";
+        tagWeightSelection = TagWeightSortSelection.All;
     }
 
     private async Task ResetAndApplyFiltersAsync()
