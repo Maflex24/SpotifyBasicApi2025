@@ -2608,55 +2608,45 @@
     }
 
     private RenderFragment RenderAlbumCard(Album album, bool isFilteredResultInExpandedCatalog = false) => @<div class="library-card-grid-item @(IsPlayingAlbum(album.Id) ? "is-playing-blind-album" : string.Empty) @(IsLocallyRandomAlbum(album.Id) ? "is-locally-random-album" : string.Empty) @(HasDirectAlbumTagMatch(album) ? "has-direct-album-tag-match" : string.Empty) @(isFilteredResultInExpandedCatalog ? "has-filtered-album-match" : string.Empty)" data-album-card-id="@album.Id">
+        @{
+            var albumLabel = IsBlindMode ? album.Id : album.Name;
+            var artworkRevealed = !IsBlindMode || IsBlindFieldRevealed(album, BlindRevealField.Artwork);
+            var artworkClass = IsBlindMode
+                ? (artworkRevealed ? "blind-artwork-revealed" : "blind-artwork")
+                : string.Empty;
+            var artworkLabel = IsBlindMode
+                ? (artworkRevealed ? "Ujawniona okładka albumu" : "Ukryta okładka albumu")
+                : $"Okładka albumu: {album.Name}";
+            var imageUrl = GetBestImageUrl(album.Images);
+        }
         <div class="card bg-dark text-light h-100">
-            @if (IsBlindMode)
-            {
-                <div class="artist-image-square @(IsBlindFieldRevealed(album, BlindRevealField.Artwork) ? "blind-artwork-revealed" : "blind-artwork")" aria-label="@(IsBlindFieldRevealed(album, BlindRevealField.Artwork) ? "Ujawniona okładka albumu" : "Ukryta okładka albumu")">
-                    @if (IsBlindFieldRevealed(album, BlindRevealField.Artwork))
-                    {
-                        @if (!string.IsNullOrWhiteSpace(GetBestImageUrl(album.Images)))
-                        {
-                            <img src="@GetBestImageUrl(album.Images)" alt="Okładka albumu" />
-                        }
-                        else
-                        {
-                            <span class="blind-artwork-unavailable">Brak okładki</span>
-                        }
-                    }
-                    else
+            <div class="album-card-artwork">
+                <div class="artist-image-square @artworkClass" aria-label="@artworkLabel">
+                    @if (!artworkRevealed)
                     {
                         <button type="button" class="blind-reveal-button blind-artwork-reveal" title="Pokaż okładkę albumu" aria-label="Pokaż okładkę albumu" @onclick="() => RevealBlindFieldAsync(album, BlindRevealField.Artwork)">Okładka</button>
                     }
-                    <button class="artist-play-overlay album-card-play" title="Odtwórz album" aria-label="Odtwórz album: @album.Id"
+                    else if (!string.IsNullOrWhiteSpace(imageUrl))
+                    {
+                        <img src="@imageUrl" alt="@(IsBlindMode ? "Okładka albumu" : album.Name)" />
+                    }
+                    else
+                    {
+                        <span class="blind-artwork-unavailable">Brak okładki</span>
+                    }
+                    <button class="artist-play-overlay album-card-play" title="Odtwórz album" aria-label="Odtwórz album: @albumLabel"
                             @onclick="() => PlayAlbum(album.Id, album.Uri)"><AppIcon Name="play" /></button>
-                    <button class="artist-queue-overlay album-card-queue" title="Dodaj album na koniec kolejki" aria-label="Dodaj album do kolejki: @album.Id"
+                    <button class="artist-queue-overlay album-card-queue" title="Dodaj album na koniec kolejki" aria-label="Dodaj album do kolejki: @albumLabel"
                             disabled="@queuingAlbumIds.Contains(album.Id)" @onclick="() => QueueAlbum(album.Id)"><AppIcon Name="queue" /></button>
                     @if (album.IsInLibrary)
                     {
-                        <button class="artist-queue-overlay album-card-note" title="Edytuj prywatną notatkę" aria-label="Edytuj notatkę albumu: @album.Id"
+                        <button class="artist-queue-overlay album-card-note" title="Edytuj prywatną notatkę" aria-label="Edytuj notatkę albumu: @albumLabel"
                                 @onclick="() => OpenAlbumNote(album)"><AppIcon Name="edit" /></button>
-                        <button class="album-card-delete" title="Usuń z biblioteki" aria-label="Usuń album z biblioteki: @album.Id"
+                        <button class="album-card-delete" title="Usuń z biblioteki" aria-label="Usuń album z biblioteki: @albumLabel"
                                 @onclick="() => ConfirmRemoveAlbum(album.Id)"><AppIcon Name="delete" /></button>
                     }
                 </div>
-            }
-            else if (album.Images?.Any() == true)
-            {
-                <div class="artist-image-square" style="position:relative;">
-                    <img src="@GetBestImageUrl(album.Images)" alt="@album.Name">
-                    <button class="artist-play-overlay album-card-play" title="Odtwórz album" aria-label="Odtwórz album: @album.Name"
-                            @onclick="() => PlayAlbum(album.Id, album.Uri)"><AppIcon Name="play" /></button>
-                    <button class="artist-queue-overlay album-card-queue" title="Dodaj album na koniec kolejki" aria-label="Dodaj album do kolejki: @album.Name"
-                            disabled="@queuingAlbumIds.Contains(album.Id)" @onclick="() => QueueAlbum(album.Id)"><AppIcon Name="queue" /></button>
-                    @if (album.IsInLibrary)
-                    {
-                        <button class="artist-queue-overlay album-card-note" title="Edytuj prywatną notatkę" aria-label="Edytuj notatkę albumu: @album.Name"
-                                @onclick="() => OpenAlbumNote(album)"><AppIcon Name="edit" /></button>
-                        <button class="album-card-delete" title="Usuń z biblioteki" aria-label="Usuń album z biblioteki: @album.Name"
-                                @onclick="() => ConfirmRemoveAlbum(album.Id)"><AppIcon Name="delete" /></button>
-                    }
-                </div>
-            }
+            </div>
             <div class="card-body">
                 @if (IsPlayingAlbum(album.Id))
                 {
@@ -2703,7 +2693,7 @@
 
                 @if (album.Artists?.Any() == true)
                 {
-                    <div class="mb-2">
+                    <div class="mb-2 album-card-artists">
                         <div class="d-flex flex-wrap gap-1 mt-1">
                             @foreach (var artist in album.Artists)
                             {
@@ -2733,8 +2723,8 @@
                 }
                 @if (album.Tags?.Any() == true)
                 {
-                    <div class="mb-2">
-                        <small class="text-muted">Tagi:</small>
+                    <div class="mb-2 album-card-tags">
+                        <small class="text-muted album-card-tags-label">Tagi:</small>
                         <div class="mt-1">
                             <TagPreview Tags="@album.Tags" />
                         </div>

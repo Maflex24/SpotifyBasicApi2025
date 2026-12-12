@@ -162,6 +162,76 @@ code {
     text-align: start;
 }
 
+/* Shorter desktop windows use the smaller square artwork from the height preview. */
+@media (min-width: 641px) and (max-height: 1199.98px) {
+    .albums-card-grid .album-card-artwork {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        background: #12171a;
+    }
+
+    .albums-card-grid .artist-image-square {
+        flex: 0 0 auto;
+        width: min(100%, 12.5rem);
+    }
+
+    .albums-card-grid .card-body {
+        min-width: 0;
+        padding: 0.75rem;
+    }
+
+    .albums-card-grid .album-card-tags-label {
+        display: none;
+    }
+
+    .albums-card-grid .album-card-artists > div,
+    .albums-card-grid .album-card-tags > div {
+        margin-top: 0 !important;
+    }
+}
+
+/* Mid-height, narrow desktop windows use a single column of horizontal cards. */
+@media (min-width: 641px) and (max-width: 1199.98px) and (min-height: 800px) and (max-height: 999.98px) {
+    .albums-card-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .albums-card-grid > .library-card-grid-item {
+        max-width: none;
+    }
+
+    .albums-card-grid > .library-card-grid-item > .card {
+        display: grid;
+        grid-template-columns: 9rem minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .albums-card-grid .artist-image-square {
+        width: 9rem;
+    }
+
+    .albums-card-grid .artist-image-square .album-card-play,
+    .albums-card-grid .artist-image-square .album-card-queue,
+    .albums-card-grid .artist-image-square .album-card-note {
+        bottom: 0.375rem;
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+
+    .albums-card-grid .artist-image-square .album-card-play {
+        right: 0.375rem;
+    }
+
+    .albums-card-grid .artist-image-square .album-card-queue {
+        right: 3.25rem;
+    }
+
+    .albums-card-grid .artist-image-square .album-card-note {
+        right: 6.125rem;
+    }
+}
+
 .tag-preview {
     display: flex;
     flex-wrap: wrap;
