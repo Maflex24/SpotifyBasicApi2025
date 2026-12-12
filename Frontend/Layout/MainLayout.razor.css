@@ -27,6 +27,35 @@ main {
     background-color: #0f1117;
 }
 
+.sidebar-toggle {
+    display: none;
+    position: absolute;
+    top: 6px;
+    right: 0;
+    z-index: 2;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: #e5e7eb;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    font-size: 2rem;
+    line-height: 1;
+}
+
+.sidebar-toggle:hover {
+    color: #fff;
+    background: rgba(255,255,255,0.08);
+}
+
+.sidebar-toggle:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: -4px;
+}
+
 .top-row {
     background-color: #0b0b0f;
     border-bottom: 1px solid #1f2937;
@@ -71,14 +100,28 @@ main {
 
 @media (min-width: 641px) {
     .page {
+        --sidebar-width: 250px;
         flex-direction: row;
     }
 
+    .page.sidebar-collapsed {
+        --sidebar-width: 44px;
+    }
+
     .sidebar {
-        width: 250px;
+        flex: 0 0 var(--sidebar-width);
+        width: var(--sidebar-width);
         height: 100vh;
         position: sticky;
         top: 0;
+    }
+
+    .sidebar-toggle {
+        display: inline-flex;
+    }
+
+    .sidebar-collapsed .sidebar-content {
+        display: none;
     }
 
     .top-row {

@@ -1,6 +1,7 @@
 window.albumsArtistNavigation = (() => {
     let dotNetRef = null;
     let frameId = null;
+    let resizeObserver = null;
 
     const groupSelector = ".album-artist-group[data-artist-group-id]";
 
@@ -51,6 +52,11 @@ window.albumsArtistNavigation = (() => {
         dotNetRef = nextDotNetRef;
         window.addEventListener("scroll", scheduleRefresh, { passive: true });
         window.addEventListener("resize", scheduleRefresh);
+        const content = document.querySelector("main .content");
+        if (content) {
+            resizeObserver = new ResizeObserver(scheduleRefresh);
+            resizeObserver.observe(content);
+        }
         scheduleRefresh();
     }
 
@@ -82,6 +88,8 @@ window.albumsArtistNavigation = (() => {
     }
 
     function disconnect() {
+        resizeObserver?.disconnect();
+        resizeObserver = null;
         window.removeEventListener("scroll", scheduleRefresh);
         window.removeEventListener("resize", scheduleRefresh);
         if (frameId !== null) {

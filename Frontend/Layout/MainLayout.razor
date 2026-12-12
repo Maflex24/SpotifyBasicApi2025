@@ -1,9 +1,19 @@
 @inherits LayoutComponentBase
 @inject HttpClient Http
 @inject NavigationManager Navigation
+@inject LocalStorageService Store
 
-<div class="page">
-    <div class="sidebar"><NavMenu /></div>
+<div class="page @(sidebarCollapsed ? "sidebar-collapsed" : string.Empty)">
+    <div class="sidebar">
+        <button type="button" class="sidebar-toggle"
+                title="@(sidebarCollapsed ? "Rozwiń menu boczne" : "Zwiń menu boczne")"
+                aria-label="@(sidebarCollapsed ? "Rozwiń menu boczne" : "Zwiń menu boczne")"
+                aria-expanded="@(sidebarCollapsed ? "false" : "true")" aria-controls="sidebar-navigation"
+                @onclick="ToggleSidebarAsync">
+            <span aria-hidden="true">@(sidebarCollapsed ? "›" : "‹")</span>
+        </button>
+        <div id="sidebar-navigation" class="sidebar-content"><NavMenu /></div>
+    </div>
     <main>
         <div class="top-row px-4">
             <span>Spotify Library</span>
@@ -42,13 +52,23 @@
 </div>
 
 @code {
+    private const string SidebarStoreKey = "layout:sidebar-collapsed";
+    private bool sidebarCollapsed;
     private SystemStatus? status;
     private bool statusLoading = true;
     protected override async Task OnInitializedAsync()
     {
+        sidebarCollapsed = await Store.GetItemAsync<bool?>(SidebarStoreKey) ?? false;
         try { status = await Http.GetFromJsonAsync<SystemStatus>("api/app-auth/status"); }
         finally { statusLoading = false; }
     }
+
+    private async Task ToggleSidebarAsync()
+    {
+        sidebarCollapsed = !sidebarCollapsed;
+        await Store.SetItemAsync(SidebarStoreKey, sidebarCollapsed);
+    }
+
     private async Task Logout()
     {
         await Http.PostAsync("api/app-auth/logout", null);
