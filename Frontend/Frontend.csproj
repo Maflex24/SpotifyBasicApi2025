@@ -15,4 +15,24 @@
     <None Include="wwwroot\css\bootstrap\bootstrap.min.css" />
   </ItemGroup>
 
+  <Target Name="AddGitReleaseTag" BeforeTargets="GetAssemblyAttributes" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <GitReleaseDirectory Condition="'$(GitReleaseDirectory)' == ''">$(MSBuildProjectDirectory)</GitReleaseDirectory>
+    </PropertyGroup>
+
+    <Exec Command="git describe --tags --abbrev=0 HEAD" WorkingDirectory="$(GitReleaseDirectory)"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true"
+          StandardOutputImportance="Low" StandardErrorImportance="Low">
+      <Output TaskParameter="ConsoleOutput" ItemName="_GitReleaseTag" />
+      <Output TaskParameter="ExitCode" PropertyName="_GitReleaseTagExitCode" />
+    </Exec>
+
+    <ItemGroup Condition="'$(_GitReleaseTagExitCode)' == '0' and '@(_GitReleaseTag)' != ''">
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>GitReleaseTag</_Parameter1>
+        <_Parameter2>@(_GitReleaseTag)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
 </Project>

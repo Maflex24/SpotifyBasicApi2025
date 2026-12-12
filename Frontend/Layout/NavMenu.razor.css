@@ -115,23 +115,36 @@
     color: white;
 }
 
+.sidebar-version {
+    display: block;
+    flex: none;
+    padding: 0.6rem 1rem 0.75rem;
+    color: #94a3b8;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 @media (min-width: 641px) {
     .navbar-toggler {
         display: none;
     }
 
-    .collapse {
-        /* Never collapse the sidebar for wide screens */
-        display: block;
-    }
-    
     .nav-scrollable {
-        /* Allow sidebar to scroll for tall menus */
+        display: flex;
+        flex-direction: column;
         height: calc(100dvh - 3.5rem - 56px);
-        overflow-y: auto;
-        overflow-x: hidden;
         background-color: #0f1117;
         color: #e5e7eb;
+    }
+
+    .nav-scrollable > nav {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
     }
 
     .sidebar-menu.is-collapsed .top-row {
@@ -140,15 +153,22 @@
 
     .sidebar-menu.is-collapsed .navbar-brand,
     .sidebar-menu.is-collapsed .menu-label,
+    .sidebar-menu.is-collapsed .sidebar-version-label,
     .sidebar-menu.is-collapsed .folder-contents {
         display: none;
     }
 
-    .sidebar-menu.is-collapsed .nav-scrollable {
+    .sidebar-menu.is-collapsed .sidebar-version {
+        padding-inline: 0.15rem;
+        font-size: 0.65rem;
+        text-align: center;
+    }
+
+    .sidebar-menu.is-collapsed .nav-scrollable > nav {
         scrollbar-width: none;
     }
 
-    .sidebar-menu.is-collapsed .nav-scrollable::-webkit-scrollbar {
+    .sidebar-menu.is-collapsed .nav-scrollable > nav::-webkit-scrollbar {
         display: none;
     }
 
