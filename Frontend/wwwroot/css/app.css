@@ -836,11 +836,6 @@ code {
     font-size: 0.78rem;
 }
 
-.album-artist-group-note {
-    flex: 1 0 100%;
-    margin-top: -0.15rem;
-}
-
 .album-artist-genre {
     font-size: 0.95rem;
 }
@@ -2402,6 +2397,11 @@ html:has(.library-filter-drawer:modal) {
     white-space: pre-wrap;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+}
+
+.album-artist-group-note {
+    flex-basis: 100%;
+    margin: 0;
 }
 
 .tagging-assignment-actions {

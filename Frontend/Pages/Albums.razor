@@ -350,10 +350,6 @@
                             }
                         </div>
                     }
-                    @if (!string.IsNullOrWhiteSpace(group.Note))
-                    {
-                        <p class="item-note-preview album-artist-group-note" title="@group.Note">@group.Note</p>
-                    }
                     @if (!string.IsNullOrWhiteSpace(group.Id))
                     {
                         <details class="library-result-actions album-artist-group-actions" data-dismissable-disclosure>
@@ -392,6 +388,10 @@
                                                OnTagsChanged="ApplyTaggedArtistState" />
                             </div>
                         </details>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(group.Note))
+                    {
+                        <p class="item-note-preview album-artist-group-note" title="@group.Note">@group.Note</p>
                     }
                 </header>
                 @if (!IsArtistGroupCollapsed(group.Id))
