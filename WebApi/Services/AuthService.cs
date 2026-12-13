@@ -89,7 +89,7 @@ namespace SpotifyBasicApi2025.Services
 
                 if (tokenResponse != null)
                 {
-                    _tokenManager.SetToken(tokenResponse);
+                    _tokenManager.SetToken(tokenResponse, loginAtUtc: DateTime.UtcNow);
                 }
 
                 return tokenResponse;
@@ -129,10 +129,10 @@ namespace SpotifyBasicApi2025.Services
 
                 if (tokenResponse != null)
                 {
-                    if (string.IsNullOrEmpty(tokenResponse.RefreshToken))
-                        tokenResponse.RefreshToken = _tokenManager.GetRefreshToken();
+                    if (string.IsNullOrWhiteSpace(tokenResponse.RefreshToken))
+                        tokenResponse.RefreshToken = refreshToken;
 
-                    _tokenManager.SetToken(tokenResponse);
+                    _tokenManager.SetToken(tokenResponse, refreshedWith: refreshToken);
                 }
 
                 return tokenResponse;

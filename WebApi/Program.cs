@@ -107,6 +107,8 @@ builder.Services.AddScoped<UserService>();
 // Serwis Library
 builder.Services.AddScoped<LibraryService>();
 builder.Services.AddScoped<AppUserAuthService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<SpotifyAccountAdminService>();
 builder.Services.AddScoped<AiSettingsService>();
 builder.Services.AddScoped<MusicResearchService>();
 builder.Services.AddScoped<IAiChatCompletionProvider, OpenAiChatCompletionProvider>();

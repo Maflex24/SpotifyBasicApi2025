@@ -17,7 +17,7 @@ namespace SpotifyBasicApi2025.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.8")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
@@ -568,6 +568,9 @@ namespace SpotifyBasicApi2025.Migrations
                     b.Property<DateTime>("ChangedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("ItemName")
                         .IsRequired()
                         .HasMaxLength(512)
@@ -577,9 +580,6 @@ namespace SpotifyBasicApi2025.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("varchar(16)");
-
-                    b.Property<string>("ImageUrl")
-                        .HasColumnType("longtext");
 
                     b.Property<float?>("NewStrength")
                         .HasColumnType("float");
@@ -592,13 +592,13 @@ namespace SpotifyBasicApi2025.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
-                    b.Property<long>("TagId")
-                        .HasColumnType("bigint");
-
                     b.Property<string>("TagGroupName")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
+
+                    b.Property<long>("TagId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("TagName")
                         .IsRequired()
@@ -1105,8 +1105,26 @@ namespace SpotifyBasicApi2025.Migrations
                     b.Property<string>("Images")
                         .HasColumnType("longtext");
 
+                    b.Property<DateTime?>("LastAlbumsSyncAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("LastArtistsSyncAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("LastPlaylistsSyncAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("LastSpotifyLoginAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("LastTracksSyncAtUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Product")
                         .HasColumnType("longtext");
+
+                    b.Property<bool>("ProfileConfirmed")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Type")
                         .HasColumnType("longtext");
@@ -1122,6 +1140,22 @@ namespace SpotifyBasicApi2025.Migrations
                     b.HasIndex("DisplayName");
 
                     b.ToTable("SpUsers");
+                });
+
+            modelBuilder.Entity("SpotifyBasicApi2025.Entities.SpotifyActivityDay", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateOnly>("DayUtc")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("LastUsedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("UserId", "DayUtc");
+
+                    b.ToTable("SpotifyActivityDays");
                 });
 
             modelBuilder.Entity("SpotifyBasicApi2025.Entities.AppUserSession", b =>
@@ -1424,6 +1458,15 @@ namespace SpotifyBasicApi2025.Migrations
                     b.Navigation("Artist");
 
                     b.Navigation("Track");
+                });
+
+            modelBuilder.Entity("SpotifyBasicApi2025.Entities.SpotifyActivityDay", b =>
+                {
+                    b.HasOne("SpotifyBasicApi2025.Entities.SpUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SpotifyBasicApi2025.Entities.AppUser", b =>

@@ -233,7 +233,7 @@ namespace SpotifyBasicApi2025.Services
             return JsonSerializer.Deserialize<SpotifyFollowedArtistsResponse>(response.ToString()!);
         }
 
-        public async Task<List<SpotifyArtistObject>> GetAllFollowedArtists()
+        public async Task<List<SpotifyArtistObject>> GetAllFollowedArtists(bool requireComplete = false)
         {
             var allArtists = new List<SpotifyArtistObject>();
             string? after = null;
@@ -248,22 +248,25 @@ namespace SpotifyBasicApi2025.Services
                     endpoint += $"&after={after}";
                 }
 
-                var response = await requestService.MakeSpotifyRequestAsync(endpoint);
+                var followedArtistsResponse = requireComplete
+                    ? await GetSyncPageAsync<SpotifyFollowedArtistsResponse>(endpoint)
+                    : await GetFollowedArtistsPageAsync(endpoint);
 
-                if (response == null)
+                var page = followedArtistsResponse?.Artists;
+                if (page?.Items == null)
+                {
+                    if (requireComplete) throw new InvalidOperationException("Spotify zwróciło niepełną stronę artystów.");
                     break;
+                }
 
-                var followedArtistsResponse = JsonSerializer.Deserialize<SpotifyFollowedArtistsResponse>(response.ToString()!);
+                allArtists.AddRange(page.Items);
 
-                if (followedArtistsResponse?.Artists?.Items == null)
+                if (requireComplete && string.IsNullOrEmpty(page.Next))
                     break;
-
-                allArtists.AddRange(followedArtistsResponse.Artists.Items);
-
-                // Pobierz cursor "after" dla następnej strony
-                after = followedArtistsResponse.Artists.Cursors?.After;
-
-                // Jeśli nie ma więcej stron, zakończ
+                var nextCursor = page.Cursors?.After;
+                if (requireComplete && (string.IsNullOrEmpty(nextCursor) || nextCursor == after))
+                    throw new InvalidOperationException("Spotify zwróciło niepełną stronę artystów.");
+                after = nextCursor;
                 if (string.IsNullOrEmpty(after))
                     break;
             } while (true);
@@ -271,12 +274,21 @@ namespace SpotifyBasicApi2025.Services
             return allArtists;
         }
 
+        private async Task<SpotifyFollowedArtistsResponse?> GetFollowedArtistsPageAsync(string endpoint)
+        {
+            var response = await requestService.MakeSpotifyRequestAsync(endpoint);
+            return response == null ? null : JsonSerializer.Deserialize<SpotifyFollowedArtistsResponse>(response.ToString()!);
+        }
+
         public async Task<object> SyncUserArtists()
         {
-            var spotifyArtists = await GetAllFollowedArtists();
+            var userId = await GetSyncUserIdAsync();
+            var spotifyArtists = await GetAllFollowedArtists(requireComplete: true);
 
             var savedCount = await SaveFollowedArtistsAsync(spotifyArtists);
-            var savedAssign = await SaveArtistUserAssign(spotifyArtists);
+            var savedAssign = await SaveArtistUserAssign(spotifyArtists, userId);
+            await context.SpUsers.Where(user => user.Id == userId).ExecuteUpdateAsync(setters =>
+                setters.SetProperty(user => user.LastArtistsSyncAtUtc, DateTime.UtcNow));
 
             return new
             {
@@ -345,30 +357,57 @@ namespace SpotifyBasicApi2025.Services
         #region Database Operations
 
         // Zapisywanie użytkownika z profilu Spotify
-        public async Task<SpUser> SaveUserFromSpotifyProfileAsync(SpotifyUserProfile spotifyProfile)
+        public async Task<SpUser> SaveUserFromSpotifyProfileAsync(SpotifyUserProfile spotifyProfile, DateTime? loginAtUtc = null)
         {
-            // Sprawdź czy użytkownik już istnieje
-            var existingUser = await context.SpUsers
-                .FirstOrDefaultAsync(u => u.Id == spotifyProfile.Id);
-
-            if (existingUser != null)
+            var user = await context.SpUsers.FindAsync(spotifyProfile.Id);
+            var profile = spotifyProfile.MapToEntity();
+            if (user == null)
             {
-                // Aktualizuj istniejącego użytkownika
-                var updatedUser = spotifyProfile.MapToEntity();
-                updatedUser.CreatedAt = existingUser.CreatedAt; // Zachowaj oryginalną datę utworzenia
-
-                context.Entry(existingUser).CurrentValues.SetValues(updatedUser);
-                await context.SaveChangesAsync();
-                return existingUser;
+                user = profile;
+                context.SpUsers.Add(user);
             }
             else
             {
-                // Dodaj nowego użytkownika
-                var newUser = spotifyProfile.MapToEntity(newEntity: true);
-                context.SpUsers.Add(newUser);
-                await context.SaveChangesAsync();
+                context.Entry(user).CurrentValues.SetValues(new
+                {
+                    profile.DisplayName, profile.Type, profile.Uri, profile.Href, profile.Country,
+                    profile.Email, profile.Product, profile.Followers, profile.Images, profile.UpdatedAt
+                });
+            }
 
-                return newUser;
+            user.ProfileConfirmed = true;
+            await context.SaveChangesAsync();
+
+            if (loginAtUtc is { } login)
+                await context.SpUsers.Where(entry => entry.Id == user.Id &&
+                        (entry.LastSpotifyLoginAtUtc == null || entry.LastSpotifyLoginAtUtc < login))
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.LastSpotifyLoginAtUtc, login));
+
+            return user;
+        }
+
+        private async Task<string> GetSyncUserIdAsync()
+        {
+            var profile = await GetCurrentUserProfileAsync();
+            if (profile == null || string.IsNullOrWhiteSpace(profile.Id))
+                throw new InvalidOperationException("Nie można pobrać profilu użytkownika");
+
+            if (!await context.SpUsers.AnyAsync(user => user.Id == profile.Id && user.ProfileConfirmed))
+                await SaveUserFromSpotifyProfileAsync(profile);
+
+            return profile.Id;
+        }
+
+        private async Task<T> GetSyncPageAsync<T>(string endpoint, CancellationToken ct = default) where T : class
+        {
+            try
+            {
+                return await requestService.GetAsync<T>(endpoint, ct)
+                    ?? throw new InvalidOperationException("Spotify zwróciło pustą odpowiedź podczas synchronizacji.");
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException)
+            {
+                throw new InvalidOperationException("Nie udało się pobrać wszystkich danych Spotify do synchronizacji.", ex);
             }
         }
 
@@ -405,15 +444,8 @@ namespace SpotifyBasicApi2025.Services
             return savedCount;
         }
 
-        public async Task<int> SaveArtistUserAssign(List<SpotifyArtistObject> spotifyArtists)
+        private async Task<int> SaveArtistUserAssign(List<SpotifyArtistObject> spotifyArtists, string userId)
         {
-            // Pobierz userId z profilu użytkownika
-            var userProfile = await GetCurrentUserProfileAsync();
-            var userId = userProfile?.Id;
-
-            if (string.IsNullOrEmpty(userId))
-                return 0;
-
             var existedAssigns = await context.LibArtistUserAssigns
                 .Where(a => a.UserId == userId)
                 .ToListAsync();
@@ -766,15 +798,8 @@ namespace SpotifyBasicApi2025.Services
 
         public async Task<object> SyncUserSavedAlbums()
         {
-            var userProfile = await GetCurrentUserProfileAsync();
-            if (userProfile == null)
-                throw new InvalidOperationException("Nie można pobrać profilu użytkownika");
-
-            var userId = userProfile.Id;
+            var userId = await GetSyncUserIdAsync();
             var allSavedAlbums = await GetAllUserSavedAlbumsParallel(pageSize: 50, maxDegreeOfParallelism: 6);
-
-            if (allSavedAlbums == null || !allSavedAlbums.Any())
-                return new { message = "Brak zapisanych albumów do synchronizacji", savedCount = 0 };
 
             var savedCount = 0;
             var artistsCount = 0;
@@ -1127,6 +1152,11 @@ namespace SpotifyBasicApi2025.Services
             }
 
             await context.SaveChangesAsync();
+            await context.SpUsers.Where(user => user.Id == userId).ExecuteUpdateAsync(setters =>
+                setters.SetProperty(user => user.LastAlbumsSyncAtUtc, DateTime.UtcNow));
+
+            if (allSavedAlbums.Count == 0)
+                return new { message = "Brak zapisanych albumów do synchronizacji", savedCount = 0 };
 
             return new
             {
@@ -1144,16 +1174,19 @@ namespace SpotifyBasicApi2025.Services
             CancellationToken ct = default)
         {
             // 1) Pierwsza strona – żeby poznać total
-            var firstPage = await requestService.GetAsync<SpotifySavedAlbumsResponse>($"me/albums?limit={pageSize}&offset=0", ct);
-
-            if (firstPage?.Items == null)
-                return new List<SpotifySavedAlbumItem>();
+            var firstPage = await GetSyncPageAsync<SpotifySavedAlbumsResponse>($"me/albums?limit={pageSize}&offset=0", ct);
+            if (firstPage.Items == null)
+                throw new InvalidOperationException("Spotify zwróciło niepełną stronę albumów.");
 
             var total = firstPage.Total;
             var totalPages = (int)Math.Ceiling((double)total / pageSize);
 
             if (totalPages <= 1)
+            {
+                if (firstPage.Items.Count != total || !string.IsNullOrEmpty(firstPage.Next))
+                    throw new InvalidOperationException("Spotify zwróciło niepełną stronę albumów.");
                 return firstPage.Items;
+            }
 
             // 2) Równoległe pobieranie pozostałych stron
             var pages = new ConcurrentDictionary<int, List<SpotifySavedAlbumItem>>();
@@ -1170,12 +1203,10 @@ namespace SpotifyBasicApi2025.Services
                 await sem.WaitAsync(ct);
                 try
                 {
-                    var page = await requestService.GetAsync<SpotifySavedAlbumsResponse>($"me/albums?limit={pageSize}&offset={x.offset}", ct);
-
-                    if (page?.Items != null)
-                    {
-                        pages[x.pageIndex] = page.Items;
-                    }
+                    var page = await GetSyncPageAsync<SpotifySavedAlbumsResponse>($"me/albums?limit={pageSize}&offset={x.offset}", ct);
+                    if (page.Items == null || (x.pageIndex == totalPages - 1 && !string.IsNullOrEmpty(page.Next)))
+                        throw new InvalidOperationException("Spotify zwróciło niepełną stronę albumów.");
+                    pages[x.pageIndex] = page.Items;
                 }
                 finally
                 {
@@ -1189,10 +1220,10 @@ namespace SpotifyBasicApi2025.Services
             var result = new List<SpotifySavedAlbumItem>(capacity: total);
 
             for (int i = 0; i < totalPages; i++)
-            {
-                if (pages.TryGetValue(i, out var items) && items != null)
-                    result.AddRange(items);
-            }
+                result.AddRange(pages[i]);
+
+            if (result.Count != total)
+                throw new InvalidOperationException("Liczba albumów zmieniła się podczas synchronizacji. Spróbuj ponownie.");
 
             return result;
         }
@@ -1260,7 +1291,7 @@ namespace SpotifyBasicApi2025.Services
             return JsonSerializer.Deserialize<SpotifySavedTracksResponse>(response.ToString()!);
         }
 
-        public async Task<List<SpotifySavedTrackItem>> GetAllUserSavedTracks()
+        private async Task<List<SpotifySavedTrackItem>> GetAllUserSavedTracks()
         {
             var allSavedTracks = new List<SpotifySavedTrackItem>();
             string? next = null;
@@ -1275,15 +1306,9 @@ namespace SpotifyBasicApi2025.Services
                     endpoint = next;
                 }
 
-                var response = await requestService.MakeSpotifyRequestAsync(endpoint);
-
-                if (response == null)
-                    break;
-
-                var savedTracksResponse = JsonSerializer.Deserialize<SpotifySavedTracksResponse>(response.ToString()!);
-
-                if (savedTracksResponse?.Items == null)
-                    break;
+                var savedTracksResponse = await GetSyncPageAsync<SpotifySavedTracksResponse>(endpoint);
+                if (savedTracksResponse.Items == null || savedTracksResponse.Next == endpoint)
+                    throw new InvalidOperationException("Spotify zwróciło niepełną stronę utworów.");
 
                 allSavedTracks.AddRange(savedTracksResponse.Items);
                 next = savedTracksResponse.Next;
@@ -1294,15 +1319,8 @@ namespace SpotifyBasicApi2025.Services
 
         public async Task<object> SyncUserSavedTracks()
         {
-            var userProfile = await GetCurrentUserProfileAsync();
-            if (userProfile == null)
-                throw new InvalidOperationException("Nie można pobrać profilu użytkownika");
-
-            var userId = userProfile.Id;
+            var userId = await GetSyncUserIdAsync();
             var allSavedTracks = await GetAllUserSavedTracks();
-
-            if (allSavedTracks == null || !allSavedTracks.Any())
-                return new { message = "Brak zapisanych utworów do synchronizacji", savedCount = 0 };
 
             var savedCount = 0;
             var artistsCount = 0;
@@ -1502,6 +1520,11 @@ namespace SpotifyBasicApi2025.Services
             }
 
             await context.SaveChangesAsync();
+            await context.SpUsers.Where(user => user.Id == userId).ExecuteUpdateAsync(setters =>
+                setters.SetProperty(user => user.LastTracksSyncAtUtc, DateTime.UtcNow));
+
+            if (allSavedTracks.Count == 0)
+                return new { message = "Brak zapisanych utworów do synchronizacji", savedCount = 0 };
 
             return new
             {
@@ -1532,7 +1555,7 @@ namespace SpotifyBasicApi2025.Services
             return JsonSerializer.Deserialize<SpotifyPlaylistsResponse>(response.ToString()!);
         }
 
-        public async Task<List<SpotifyPlaylistObject>> GetAllUserPlaylists()
+        private async Task<List<SpotifyPlaylistObject>> GetAllUserPlaylists(string userId)
         {
             var allPlaylists = new List<SpotifyPlaylistObject>();
             var limit = 50;
@@ -1540,19 +1563,10 @@ namespace SpotifyBasicApi2025.Services
 
             while (true)
             {
-                var userProfile = await GetCurrentUserProfileAsync();
-                if (userProfile == null)
-                    break;
-
-                var url = $"https://api.spotify.com/v1/users/{userProfile.Id}/playlists?limit={limit}&offset={offset}";
-                var response = await requestService.MakeSpotifyRequestAsync(url);
-
-                if (response == null)
-                    break;
-
-                var playlistsResponse = JsonSerializer.Deserialize<SpotifyPlaylistsResponse>(response.ToString()!);
-                if (playlistsResponse?.Items == null || !playlistsResponse.Items.Any())
-                    break;
+                var url = $"https://api.spotify.com/v1/users/{Uri.EscapeDataString(userId)}/playlists?limit={limit}&offset={offset}";
+                var playlistsResponse = await GetSyncPageAsync<SpotifyPlaylistsResponse>(url);
+                if (playlistsResponse.Items == null)
+                    throw new InvalidOperationException("Spotify zwróciło niepełną stronę playlist.");
 
                 allPlaylists.AddRange(playlistsResponse.Items);
 
@@ -1578,7 +1592,7 @@ namespace SpotifyBasicApi2025.Services
             return JsonSerializer.Deserialize<SpotifyPlaylistTracksResponse>(response.ToString()!);
         }
 
-        public async Task<List<SpotifyPlaylistTrackItem>> GetAllPlaylistTracks(string playlistId)
+        private async Task<List<SpotifyPlaylistTrackItem>> GetAllPlaylistTracks(string playlistId)
         {
             var allTracks = new List<SpotifyPlaylistTrackItem>();
             var limit = 50; // Maksymalny limit zgodnie z dokumentacją Spotify API
@@ -1587,14 +1601,9 @@ namespace SpotifyBasicApi2025.Services
             while (true)
             {
                 var url = $"https://api.spotify.com/v1/playlists/{playlistId}/tracks?limit={limit}&offset={offset}";
-                var response = await requestService.MakeSpotifyRequestAsync(url);
-
-                if (response == null)
-                    break;
-
-                var tracksResponse = JsonSerializer.Deserialize<SpotifyPlaylistTracksResponse>(response.ToString()!);
-                if (tracksResponse?.Items == null || !tracksResponse.Items.Any())
-                    break;
+                var tracksResponse = await GetSyncPageAsync<SpotifyPlaylistTracksResponse>(url);
+                if (tracksResponse.Items == null)
+                    throw new InvalidOperationException("Spotify zwróciło niepełną stronę utworów playlisty.");
 
                 allTracks.AddRange(tracksResponse.Items);
 
@@ -1609,15 +1618,8 @@ namespace SpotifyBasicApi2025.Services
 
         public async Task<object> SyncUserPlaylists()
         {
-            var userProfile = await GetCurrentUserProfileAsync();
-            if (userProfile == null)
-                throw new InvalidOperationException("Nie można pobrać profilu użytkownika");
-
-            var userId = userProfile.Id;
-            var allPlaylists = await GetAllUserPlaylists();
-
-            if (allPlaylists == null || !allPlaylists.Any())
-                return new { message = "Brak playlist do synchronizacji", playlistsCount = 0 };
+            var userId = await GetSyncUserIdAsync();
+            var allPlaylists = await GetAllUserPlaylists(userId);
 
             var playlistsCount = 0;
             var artistsCount = 0;
@@ -1637,7 +1639,6 @@ namespace SpotifyBasicApi2025.Services
             var existingArtistIds = (await context.SpArtists.Select(a => a.Id).ToListAsync()).ToHashSet();
             var existingAlbumIds = (await context.SpAlbums.Select(a => a.Id).ToListAsync()).ToHashSet();
             var existingTrackIds = (await context.SpTracks.Select(t => t.Id).ToListAsync()).ToHashSet();
-            var existingUserIds = (await context.SpUsers.Select(u => u.Id).ToListAsync()).ToHashSet();
             var existingTrackArtistKeys = (await context.SpTrackArtists
                 .Select(ta => $"{ta.TrackId}_{ta.ArtistId}")
                 .ToListAsync()).ToHashSet();
@@ -1652,10 +1653,6 @@ namespace SpotifyBasicApi2025.Services
             var existingTracks = await context.SpTracks
                 .Where(t => allTracks.Keys.Contains(t.Id))
                 .ToDictionaryAsync(t => t.Id);
-            var existingUsers = await context.SpUsers
-                .Where(u => allPlaylistOwners.Keys.Contains(u.Id))
-                .ToDictionaryAsync(u => u.Id);
-
             // Krok 1: Zbierz wszystkie playlisty i ich utwory
             foreach (var playlist in allPlaylists)
             {
@@ -1791,23 +1788,23 @@ namespace SpotifyBasicApi2025.Services
             await context.SaveChangesAsync();
 
             // Krok 5: Zapisz właścicieli playlist
+            var existingUsers = await context.SpUsers
+                .Where(user => allPlaylistOwners.Keys.Contains(user.Id))
+                .ToDictionaryAsync(user => user.Id);
             foreach (var owner in allPlaylistOwners.Values)
             {
-                if (!existingUserIds.Contains(owner.Id))
+                if (!existingUsers.TryGetValue(owner.Id, out var existingOwner))
                 {
-                    var newOwner = owner.MapToEntity(true);
-                    context.SpUsers.Add(newOwner);
-                    existingUserIds.Add(owner.Id); // Aktualizuj HashSet
+                    context.SpUsers.Add(owner.MapToEntity(true));
                 }
                 else
                 {
-                    // Aktualizuj istniejącego właściciela
-                    if (existingUsers.TryGetValue(owner.Id, out var existingOwner))
+                    var updated = owner.MapToEntity();
+                    context.Entry(existingOwner).CurrentValues.SetValues(new
                     {
-                        var updatedOwner = owner.MapToEntity();
-                        updatedOwner.CreatedAt = existingOwner.CreatedAt;
-                        context.Entry(existingOwner).CurrentValues.SetValues(updatedOwner);
-                    }
+                        updated.DisplayName, updated.Type, updated.Uri, updated.Href,
+                        updated.Followers, updated.Images, updated.UpdatedAt
+                    });
                 }
             }
 
@@ -1904,6 +1901,11 @@ namespace SpotifyBasicApi2025.Services
                 context.SpPlaylists.RemoveRange(playlistsToDelete);
 
             await context.SaveChangesAsync();
+            await context.SpUsers.Where(user => user.Id == userId).ExecuteUpdateAsync(setters =>
+                setters.SetProperty(user => user.LastPlaylistsSyncAtUtc, DateTime.UtcNow));
+
+            if (allPlaylists.Count == 0)
+                return new { message = "Brak playlist do synchronizacji", playlistsCount = 0 };
 
             return new
             {

@@ -1,0 +1,45 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject HttpClient Http
+
+@code {
+    [Parameter, EditorRequired] public string AccountId { get; set; } = string.Empty;
+
+    private IJSObjectReference? module;
+    private DotNetObjectReference<SpotifyActivityTracker>? reference;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/spotifyActivity.js");
+            reference = DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("register", reference, AccountId);
+        }
+        catch (JSException) { }
+    }
+
+    [JSInvokable]
+    public async Task RecordInteraction()
+    {
+        try { using var response = await Http.PostAsync("api/spotify/activity", null); }
+        catch (HttpRequestException) { }
+        catch (OperationCanceledException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module != null)
+        {
+            try
+            {
+                await module.InvokeVoidAsync("unregister");
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException) { }
+        }
+        reference?.Dispose();
+    }
+}

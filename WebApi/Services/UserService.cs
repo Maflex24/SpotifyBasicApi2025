@@ -44,7 +44,7 @@ namespace SpotifyBasicApi2025.Services
                         return session.Value.CachedSpotifyUserId;
 
                     var userProfile = await _spotifyApiService.GetCurrentUserProfileAsync();
-                    if (userProfile == null)
+                    if (userProfile == null || string.IsNullOrWhiteSpace(userProfile.Id))
                         return null;
 
                     // The token may have changed while Spotify was answering.
@@ -52,7 +52,7 @@ namespace SpotifyBasicApi2025.Services
                     if (!_tokenManager.IsSessionCurrent(session.Value.Version))
                         continue;
 
-                    await _spotifyApiService.SaveUserFromSpotifyProfileAsync(userProfile);
+                    await _spotifyApiService.SaveUserFromSpotifyProfileAsync(userProfile, session.Value.PendingLoginAtUtc);
 
                     if (_tokenManager.TryCacheSpotifyUserId(session.Value.Version, userProfile.Id))
                         return userProfile.Id;
@@ -101,7 +101,11 @@ namespace SpotifyBasicApi2025.Services
         /// Wymusza pobranie profilu z Spotify i aktualizuje cache tylko wtedy,
         /// gdy sesja tokenu nie zmieniła się w trakcie żądania.
         /// </summary>
-        public async Task<SpUser?> RefreshUserProfileAsync()
+        public async Task<SpUser?> RefreshUserProfileAsync() => (await VerifyCurrentProfileAsync())?.User;
+
+        public async Task<SpotifyUserProfile?> GetVerifiedSpotifyProfileAsync() => (await VerifyCurrentProfileAsync())?.Profile;
+
+        private async Task<(SpotifyUserProfile Profile, SpUser User)?> VerifyCurrentProfileAsync()
         {
             await _tokenManager.WaitForUserIdentityLoadAsync();
             try
@@ -111,12 +115,12 @@ namespace SpotifyBasicApi2025.Services
                     return null;
 
                 var userProfile = await _spotifyApiService.GetCurrentUserProfileAsync();
-                if (userProfile == null || !_tokenManager.IsSessionCurrent(session.Value.Version))
+                if (userProfile == null || string.IsNullOrWhiteSpace(userProfile.Id) || !_tokenManager.IsSessionCurrent(session.Value.Version))
                     return null;
 
-                var user = await _spotifyApiService.SaveUserFromSpotifyProfileAsync(userProfile);
+                var user = await _spotifyApiService.SaveUserFromSpotifyProfileAsync(userProfile, session.Value.PendingLoginAtUtc);
                 return _tokenManager.TryCacheSpotifyUserId(session.Value.Version, userProfile.Id)
-                    ? user
+                    ? (userProfile, user)
                     : null;
             }
             catch (Exception ex)

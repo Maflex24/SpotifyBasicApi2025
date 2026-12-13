@@ -3,6 +3,7 @@
 
 <PageTitle>Konta systemowe</PageTitle>
 <h1>Konta systemowe</h1>
+@if (users != null) { <AdminAccountsNav /> }
 @if (error != null) { <div class="alert alert-danger">@error</div> }
 else if (users == null) { <p>Wczytywanie…</p> }
 else

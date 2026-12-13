@@ -29,6 +29,13 @@ namespace SpotifyBasicApi2025.Entities
 
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+        public bool ProfileConfirmed { get; set; }
+        public DateTime? LastSpotifyLoginAtUtc { get; set; }
+        public DateTime? LastArtistsSyncAtUtc { get; set; }
+        public DateTime? LastAlbumsSyncAtUtc { get; set; }
+        public DateTime? LastTracksSyncAtUtc { get; set; }
+        public DateTime? LastPlaylistsSyncAtUtc { get; set; }
+
         // Relacje
         public virtual ICollection<SpPlaylist> Playlists { get; set; } = new List<SpPlaylist>();
 

@@ -8,6 +8,7 @@ namespace SpotifyBasicApi2025.Models
         public string Href { get; set; } = string.Empty;
 
         [JsonPropertyName("items")]
+        [JsonRequired]
         public List<SpotifySavedAlbumItem> Items { get; set; } = new();
 
         [JsonPropertyName("limit")]
@@ -23,6 +24,7 @@ namespace SpotifyBasicApi2025.Models
         public string? Previous { get; set; }
 
         [JsonPropertyName("total")]
+        [JsonRequired]
         public int Total { get; set; }
     }
 }

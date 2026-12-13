@@ -23,6 +23,7 @@ namespace SpotifyBasicApi2025.Models
         public int Total { get; set; }
 
         [JsonPropertyName("items")]
+        [JsonRequired]
         public List<SpotifyPlaylistTrackItem> Items { get; set; } = new();
     }
 }

@@ -53,6 +53,11 @@
     </main>
 </div>
 
+@if (status?.Spotify is { IsLoggedIn: true, Id: { } spotifyId })
+{
+    <SpotifyActivityTracker @key="spotifyId" AccountId="@spotifyId" />
+}
+
 @code {
     private const string SidebarStoreKey = "layout:sidebar-collapsed";
     private bool sidebarCollapsed;

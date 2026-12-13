@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Primitives;
 using SpotifyBasicApi2025.Models;
 
 namespace SpotifyBasicApi2025.Services;
@@ -12,14 +13,15 @@ public class TokenManagerService
     private readonly IDataProtector _protector;
     private readonly SemaphoreSlim _userIdentityLoadLock = new(1, 1);
 
-    public readonly record struct UserSessionSnapshot(long Version, string? CachedSpotifyUserId);
+    public readonly record struct UserSessionSnapshot(long Version, string? CachedSpotifyUserId, DateTime? PendingLoginAtUtc);
 
-    private sealed class ProtectedSession
+    private sealed record ProtectedSession
     {
-        public SpotifyTokenResponse Token { get; set; } = new();
-        public DateTimeOffset ExpiresAtUtc { get; set; }
-        public long Version { get; set; }
-        public string? CachedSpotifyUserId { get; set; }
+        public SpotifyTokenResponse Token { get; init; } = new();
+        public DateTimeOffset ExpiresAtUtc { get; init; }
+        public long Version { get; init; }
+        public string? CachedSpotifyUserId { get; init; }
+        public DateTime? PendingLoginAtUtc { get; init; }
     }
 
     public TokenManagerService(IHttpContextAccessor httpContextAccessor, IDataProtectionProvider dataProtectionProvider)
@@ -30,19 +32,34 @@ public class TokenManagerService
 
     public SpotifyTokenResponse? GetCurrentToken() => ReadSession()?.Token;
 
-    public void SetToken(SpotifyTokenResponse token)
+    public void SetToken(SpotifyTokenResponse token, DateTime? loginAtUtc = null, string? refreshedWith = null)
     {
-        var previous = ReadSession();
-        if (string.IsNullOrWhiteSpace(token.RefreshToken)) token.RefreshToken = previous?.Token.RefreshToken;
-        WriteSession(new ProtectedSession
+        var context = _httpContextAccessor.HttpContext ?? throw new InvalidOperationException("Sesja Spotify wymaga żądania HTTP.");
+        lock (context)
         {
-            Token = token,
-            ExpiresAtUtc = DateTimeOffset.UtcNow.AddSeconds(token.ExpiresIn),
-            Version = (previous?.Version ?? 0) + 1
-        });
+            var previous = ReadSession();
+            var currentSessionRefresh = refreshedWith != null && refreshedWith == previous?.Token.RefreshToken;
+            WriteSession(context, new ProtectedSession
+            {
+                Token = token,
+                ExpiresAtUtc = DateTimeOffset.UtcNow.AddSeconds(token.ExpiresIn),
+                Version = (previous?.Version ?? 0) + 1,
+                CachedSpotifyUserId = currentSessionRefresh ? previous?.CachedSpotifyUserId : null,
+                PendingLoginAtUtc = currentSessionRefresh ? previous?.PendingLoginAtUtc : loginAtUtc
+            });
+        }
     }
 
-    public void ClearToken() => _httpContextAccessor.HttpContext?.Response.Cookies.Delete(CookieName, new CookieOptions { Path = "/", SameSite = SameSiteMode.Lax });
+    public void ClearToken()
+    {
+        var context = _httpContextAccessor.HttpContext;
+        if (context == null) return;
+        lock (context)
+        {
+            context.Items[typeof(ProtectedSession)] = null;
+            context.Response.Cookies.Delete(CookieName, new CookieOptions { Path = "/", SameSite = SameSiteMode.Lax });
+        }
+    }
     public bool HasValidToken() => !string.IsNullOrWhiteSpace(GetCurrentToken()?.AccessToken);
     public string? GetAccessToken() => GetCurrentToken()?.AccessToken;
     public string? GetRefreshToken() => GetCurrentToken()?.RefreshToken;
@@ -58,7 +75,8 @@ public class TokenManagerService
     public UserSessionSnapshot? GetUserSessionSnapshot()
     {
         var session = ReadSession();
-        return session == null || string.IsNullOrWhiteSpace(session.Token.AccessToken) ? null : new UserSessionSnapshot(session.Version, session.CachedSpotifyUserId);
+        return session == null || string.IsNullOrWhiteSpace(session.Token.AccessToken)
+            ? null : new UserSessionSnapshot(session.Version, session.CachedSpotifyUserId, session.PendingLoginAtUtc);
     }
 
     public bool IsSessionCurrent(long version)
@@ -69,11 +87,15 @@ public class TokenManagerService
 
     public bool TryCacheSpotifyUserId(long version, string spotifyUserId)
     {
-        var session = ReadSession();
-        if (session == null || string.IsNullOrWhiteSpace(session.Token.AccessToken) || session.Version != version) return false;
-        session.CachedSpotifyUserId = spotifyUserId;
-        WriteSession(session);
-        return true;
+        var context = _httpContextAccessor.HttpContext;
+        if (context == null) return false;
+        lock (context)
+        {
+            var session = ReadSession();
+            if (session == null || string.IsNullOrWhiteSpace(session.Token.AccessToken) || session.Version != version) return false;
+            WriteSession(context, session with { CachedSpotifyUserId = spotifyUserId, PendingLoginAtUtc = null });
+            return true;
+        }
     }
 
     public Task WaitForUserIdentityLoadAsync() => _userIdentityLoadLock.WaitAsync();
@@ -81,15 +103,34 @@ public class TokenManagerService
 
     private ProtectedSession? ReadSession()
     {
-        var value = _httpContextAccessor.HttpContext?.Request.Cookies[CookieName];
-        if (string.IsNullOrWhiteSpace(value)) return null;
-        try { return JsonSerializer.Deserialize<ProtectedSession>(_protector.Unprotect(value)); }
-        catch { return null; }
+        var context = _httpContextAccessor.HttpContext;
+        if (context == null) return null;
+        lock (context)
+        {
+            if (context.Items.TryGetValue(typeof(ProtectedSession), out var cached)) return cached as ProtectedSession;
+
+            var value = context.Request.Cookies[CookieName];
+            ProtectedSession? session = null;
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                try { session = JsonSerializer.Deserialize<ProtectedSession>(_protector.Unprotect(value)); }
+                catch { }
+            }
+            context.Items[typeof(ProtectedSession)] = session;
+            return session;
+        }
     }
 
-    private void WriteSession(ProtectedSession session)
+    private void WriteSession(HttpContext context, ProtectedSession session)
     {
-        var context = _httpContextAccessor.HttpContext ?? throw new InvalidOperationException("Sesja Spotify wymaga żądania HTTP.");
+        context.Items[typeof(ProtectedSession)] = session;
+        var headers = context.Response.Headers;
+        if (headers.SetCookie.Count > 0)
+        {
+            // OAuth exchange and profile verification can update the same cookie in one response.
+            headers.SetCookie = new StringValues(headers.SetCookie
+                .Where(cookie => cookie?.StartsWith(CookieName + "=", StringComparison.Ordinal) != true).ToArray());
+        }
         context.Response.Cookies.Append(CookieName, _protector.Protect(JsonSerializer.Serialize(session)), new CookieOptions
         {
             HttpOnly = true,

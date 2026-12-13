@@ -16,6 +16,7 @@ namespace SpotifyBasicApi2025.Entities.Context
         public DbSet<SpTrack> SpTracks { get; set; }
         public DbSet<SpPlaylist> SpPlaylists { get; set; }
         public DbSet<SpUser> SpUsers { get; set; }
+        public DbSet<SpotifyActivityDay> SpotifyActivityDays { get; set; }
         public DbSet<SpSavedTrack> SpSavedTracks { get; set; }
         public DbSet<SpSavedAlbum> SpSavedAlbums { get; set; }
         public DbSet<SpTrackArtist> SpTrackArtists { get; set; }
@@ -193,6 +194,15 @@ namespace SpotifyBasicApi2025.Entities.Context
 
             modelBuilder.Entity<SpUser>()
                 .HasIndex(u => u.DisplayName);
+
+            modelBuilder.Entity<SpotifyActivityDay>()
+                .HasKey(day => new { day.UserId, day.DayUtc });
+
+            modelBuilder.Entity<SpotifyActivityDay>()
+                .HasOne<SpUser>()
+                .WithMany()
+                .HasForeignKey(day => day.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // Konfiguracja relacji Library Entities
             modelBuilder.Entity<LibTag>()

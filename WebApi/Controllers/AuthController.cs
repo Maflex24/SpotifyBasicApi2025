@@ -10,11 +10,13 @@ namespace SpotifyBasicApi2025.Controllers
     {
         private readonly AuthService _authService;
         private readonly TokenManagerService _tokenManager;
+        private readonly UserService _userService;
 
-        public AuthController(AuthService authService, TokenManagerService tokenManager)
+        public AuthController(AuthService authService, TokenManagerService tokenManager, UserService userService)
         {
             _authService = authService;
             _tokenManager = tokenManager;
+            _userService = userService;
         }
 
         [HttpGet("login")]
@@ -37,6 +39,8 @@ namespace SpotifyBasicApi2025.Controllers
             {
                 return BadRequest("Nie udało się wymienić kodu na tokeny");
             }
+
+            await _userService.GetCurrentUserIdAsync();
 
             // Token pozostaje w zaszyfrowanym HttpOnly cookie sesji; nie zwracamy go do JavaScript.
             return Ok(new { authenticated = true, expiresAt = _tokenManager.GetExpiresAt() });
@@ -93,14 +97,12 @@ namespace SpotifyBasicApi2025.Controllers
     public class CallbackController : ControllerBase
     {
         private readonly AuthService _authService;
-        private readonly TokenManagerService _tokenManager;
-        private readonly SpotifyApiService _spotifyApiService;
+        private readonly UserService _userService;
 
-        public CallbackController(AuthService authService, TokenManagerService tokenManager, SpotifyApiService spotifyApiService)
+        public CallbackController(AuthService authService, UserService userService)
         {
             _authService = authService;
-            _tokenManager = tokenManager;
-            _spotifyApiService = spotifyApiService;
+            _userService = userService;
         }
 
         [HttpGet]
@@ -121,17 +123,7 @@ namespace SpotifyBasicApi2025.Controllers
                     return BadRequest("Nie udało się uzyskać tokenów");
                 }
 
-                // Token jest już zapisany w TokenManagerService przez AuthService
-
-                // Pobierz profil użytkownika
-                var userProfile = await _spotifyApiService.GetCurrentUserProfileAsync();
-
-                if (userProfile != null)
-                {
-                    var savedUser = await _spotifyApiService.SaveUserFromSpotifyProfileAsync(userProfile);
-                    Console.WriteLine($"Użytkownik {savedUser.DisplayName} (ID: {savedUser.Id}) został zapisany w bazie danych");
-                }
-
+                var userProfile = await _userService.GetVerifiedSpotifyProfileAsync();
                 return Ok(new { message = "Autoryzacja zakończona pomyślnie", user = userProfile });
             }
             catch (Exception ex)
