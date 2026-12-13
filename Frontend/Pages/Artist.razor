@@ -117,7 +117,9 @@
                             <div class="small text-secondary">@album.release_date · @album.total_tracks utw.</div>
                             @if (album.tags.Count > 0)
                             {
-                                <div class="mt-2"><small class="text-muted">Tagi:</small><div class="d-flex flex-wrap gap-1 mt-1">@foreach (var tag in album.tags.Take(3)) { <span class="badge badge-tag">@tag.TagName (@tag.Strength.ToString("0.0"))</span> } @if (album.tags.Count > 3) { <span class="badge bg-outline-primary text-primary badge-tag">+@(album.tags.Count - 3)</span> }</div></div>
+                                <div class="mt-2">
+                                    <TagPreview @key="album.id" Tags="@album.tags" />
+                                </div>
                             }
                             <div class="mt-auto pt-3 d-flex gap-2"><button class="btn btn-sm album-card-tag" title="Zarządzaj tagami albumu" disabled="@(!album.isInLibrary)" @onclick="() => OpenAlbumTagging(album.id)"><AppIcon Name="tag" /><span>Taguj</span></button><AiContextMenu Items="@(aiAvailable ? GetAlbumAiMenuItems(album.id, album.name) : Array.Empty<AiContextMenuItem>())" AriaLabel="Więcej opcji dla albumu" OpenUpwards="true" ItemType="album" SpotifyItemId="@album.id" DisplayName="@album.name" Tags="@album.tags" IsInLibrary="@album.isInLibrary" OnTagsChanged="ApplyTaggedAlbumState" /></div>
                         </div>

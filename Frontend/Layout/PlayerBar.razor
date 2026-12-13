@@ -481,11 +481,11 @@
                     <div class="d-flex flex-wrap gap-1 mt-1">
                         @foreach (var assign in currentTrackAssigns.Take(3))
                         {
-                            <span class="badge bg-primary" style="font-size: 0.65rem;">@assign.TagName (@assign.Strength.ToString("0.0"))</span>
+                            <span class="badge badge-tag">@assign.TagName (@assign.Strength.ToString("0.0"))</span>
                         }
                         @if (currentTrackAssigns.Count > 3)
                         {
-                            <span class="badge bg-outline-primary text-primary" style="font-size: 0.65rem;">+@(currentTrackAssigns.Count - 3)</span>
+                            <span class="badge badge-tag-more">+@(currentTrackAssigns.Count - 3)</span>
                         }
                     </div>
                 }

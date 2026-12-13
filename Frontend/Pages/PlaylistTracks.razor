@@ -173,7 +173,10 @@
                             {
                                 <span class="badge library-tags-changed me-1">Zmieniono tagi</span>
                             }
-                            <TagPreview Tags="@(t.Tags ?? new())" BadgeClass="badge bg-primary" OverflowClass="badge bg-outline-primary text-primary" />
+                            @if (t.Tags?.Count > 0)
+                            {
+                                <TagPreview @key="t.Id" Tags="@t.Tags" />
+                            }
                         </td>
                         <td>
                             <div class="d-flex align-items-center gap-2 flex-wrap">

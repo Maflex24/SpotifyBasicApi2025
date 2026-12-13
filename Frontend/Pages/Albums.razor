@@ -17,7 +17,7 @@
 
 <div class="container-fluid py-3 albums-page">
     @{ var activeFilterChips = GetActiveFilterChips(); }
-    <section class="library-controls-dock library-filter-toolbar mb-2" aria-label="Filtry i akcje albumów">
+    <section class="library-controls-dock library-filter-toolbar library-filter-toolbar-contained mb-2" aria-label="Filtry i akcje albumów">
         <div class="library-filter-toolbar-heading">
             <h4 class="mb-0 albums-results-heading"><span>Albumy</span><span class="library-results-count">@($"{filteredAlbums.Count}/{totalRows} albumów")</span></h4>
             <label class="album-blind-mode-toggle">
@@ -346,7 +346,7 @@
                             }
                             @foreach (var tag in group.Tags)
                             {
-                                <span class="badge badge-tag album-artist-tag">@tag.TagName (@tag.Strength)</span>
+                                <span class="badge badge-tag">@tag.TagName (@tag.Strength)</span>
                             }
                         </div>
                     }
@@ -2594,6 +2594,13 @@
         revealedBlindFields.Add(new BlindRevealKey(album.Id, field, artistId));
     }
 
+    private static string GetTrackCountUnit(int count) => count switch
+    {
+        1 => "utwór",
+        _ when count % 10 is >= 2 and <= 4 && count % 100 is not (>= 12 and <= 14) => "utwory",
+        _ => "utworów"
+    };
+
     private RenderFragment RenderAlbumCard(Album album, bool isFilteredResultInExpandedCatalog = false) => @<div class="library-card-grid-item @(IsPlayingAlbum(album.Id) ? "is-playing-blind-album" : string.Empty) @(IsLocallyRandomAlbum(album.Id) ? "is-locally-random-album" : string.Empty) @(HasDirectAlbumTagMatch(album) ? "has-direct-album-tag-match" : string.Empty) @(isFilteredResultInExpandedCatalog ? "has-filtered-album-match" : string.Empty)" data-album-card-id="@album.Id">
         @{
             var albumLabel = IsBlindMode ? album.Id : album.Name;
@@ -2605,33 +2612,83 @@
                 ? (artworkRevealed ? "Ujawniona okładka albumu" : "Ukryta okładka albumu")
                 : $"Okładka albumu: {album.Name}";
             var imageUrl = GetBestImageUrl(album.Images);
+            var trackCountUnit = GetTrackCountUnit(album.TotalTracks);
         }
         <div class="card bg-dark text-light h-100">
             <div class="album-card-artwork">
-                <div class="artist-image-square @artworkClass" aria-label="@artworkLabel">
-                    @if (!artworkRevealed)
-                    {
-                        <button type="button" class="blind-reveal-button blind-artwork-reveal" title="Pokaż okładkę albumu" aria-label="Pokaż okładkę albumu" @onclick="() => RevealBlindFieldAsync(album, BlindRevealField.Artwork)">Okładka</button>
-                    }
-                    else if (!string.IsNullOrWhiteSpace(imageUrl))
-                    {
-                        <img src="@imageUrl" alt="@(IsBlindMode ? "Okładka albumu" : album.Name)" />
-                    }
-                    else
-                    {
-                        <span class="blind-artwork-unavailable">Brak okładki</span>
-                    }
-                    <button class="artist-play-overlay album-card-play" title="Odtwórz album" aria-label="Odtwórz album: @albumLabel"
-                            @onclick="() => PlayAlbum(album.Id, album.Uri)"><AppIcon Name="play" /></button>
-                    <button class="artist-queue-overlay album-card-queue" title="Dodaj album na koniec kolejki" aria-label="Dodaj album do kolejki: @albumLabel"
-                            disabled="@queuingAlbumIds.Contains(album.Id)" @onclick="() => QueueAlbum(album.Id)"><AppIcon Name="queue" /></button>
-                    @if (album.IsInLibrary)
-                    {
-                        <button class="artist-queue-overlay album-card-note" title="Edytuj prywatną notatkę" aria-label="Edytuj notatkę albumu: @albumLabel"
-                                @onclick="() => OpenAlbumNote(album)"><AppIcon Name="edit" /></button>
-                        <button class="album-card-delete" title="Usuń z biblioteki" aria-label="Usuń album z biblioteki: @albumLabel"
-                                @onclick="() => ConfirmRemoveAlbum(album.Id)"><AppIcon Name="delete" /></button>
-                    }
+                <div class="album-cover">
+                    <div class="album-cover-top">
+                        <div class="album-cover-controls">
+                            <AiContextMenu @key="album.Id"
+                                           Items="@(aiAvailable ? GetAlbumAiMenuItems(album) : Array.Empty<AiContextMenuItem>())"
+                                           AriaLabel="Więcej opcji dla albumu"
+                                           Class="album-cover-menu"
+                                           ButtonClass="album-cover-control"
+                                           ItemType="album"
+                                           SpotifyItemId="@album.Id"
+                                           DisplayName="@albumLabel"
+                                           Tags="@album.Tags"
+                                           IsInLibrary="@album.IsInLibrary"
+                                           OnTagsChanged="ApplyTaggedAlbumState" />
+                            @if (album.IsInLibrary)
+                            {
+                                <button type="button" class="album-cover-control" title="Zarządzaj tagami albumu" aria-label="Taguj album: @albumLabel"
+                                        @onclick="() => OpenAlbumTagging(album.Id)"><AppIcon Name="tag" /></button>
+                            }
+                        </div>
+                        @if (album.IsInLibrary)
+                        {
+                            <button type="button" class="album-cover-control album-cover-remove" title="Usuń z biblioteki" aria-label="Usuń album z biblioteki: @albumLabel"
+                                    @onclick="() => ConfirmRemoveAlbum(album.Id)"><AppIcon Name="delete" /></button>
+                        }
+                        else
+                        {
+                            var isAdding = addingCatalogAlbumIds.Contains(album.Id);
+                            <button type="button" class="album-cover-control" title="Dodaj album do biblioteki" aria-label="Dodaj album do biblioteki: @albumLabel"
+                                    disabled="@isAdding" aria-busy="@(isAdding ? "true" : "false")" @onclick="() => AddCatalogAlbumToLibraryAsync(album)">
+                                @if (isAdding)
+                                {
+                                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                }
+                                else
+                                {
+                                    <AppIcon Name="save" />
+                                }
+                            </button>
+                        }
+                    </div>
+                    <div class="artist-image-square @artworkClass" aria-label="@artworkLabel">
+                        @if (!artworkRevealed)
+                        {
+                            <button type="button" class="blind-reveal-button blind-artwork-reveal" title="Pokaż okładkę albumu" aria-label="Pokaż okładkę albumu" @onclick="() => RevealBlindFieldAsync(album, BlindRevealField.Artwork)">Okładka</button>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(imageUrl))
+                        {
+                            <img src="@imageUrl" alt="@(IsBlindMode ? "Okładka albumu" : album.Name)" />
+                        }
+                        else
+                        {
+                            <span class="blind-artwork-unavailable">Brak okładki</span>
+                        }
+                    </div>
+                    <div class="album-cover-bottom">
+                        <span class="album-cover-track-count" title="@($"{album.TotalTracks} {trackCountUnit}")">
+                            <AppIcon Name="tracks" />
+                            <span class="visually-hidden">@album.TotalTracks @trackCountUnit</span>
+                            <span aria-hidden="true">@album.TotalTracks&#32;<span class="album-cover-track-unit">@trackCountUnit</span></span>
+                        </span>
+                        <div class="album-cover-controls">
+                            @if (album.IsInLibrary)
+                            {
+                                <button type="button" class="album-cover-control" title="Edytuj prywatną notatkę" aria-label="Edytuj notatkę albumu: @albumLabel"
+                                        @onclick="() => OpenAlbumNote(album)"><AppIcon Name="edit" /></button>
+                            }
+                            <button type="button" class="album-cover-control" title="Dodaj album na koniec kolejki" aria-label="Dodaj album do kolejki: @albumLabel"
+                                    disabled="@queuingAlbumIds.Contains(album.Id)" @onclick="() => QueueAlbum(album.Id)"><AppIcon Name="queue" /></button>
+                            <button type="button" class="album-cover-control album-cover-play" title="Odtwórz album" aria-label="Odtwórz album: @albumLabel"
+                                    @onclick="() => PlayAlbum(album.Id, album.Uri)"><AppIcon Name="play" /></button>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="card-body">
@@ -2643,64 +2700,50 @@
                 {
                     <span class="local-random-indicator" aria-label="Lokalnie wylosowany album: @album.Id"><AppIcon Name="shuffle" /> Wylosowany</span>
                 }
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h6 class="card-title mb-1">
-                        @if (IsBlindMode)
+                <h6 class="card-title mb-1">
+                    @if (IsBlindMode && !IsBlindFieldRevealed(album, BlindRevealField.AlbumName))
+                    {
+                        <button type="button" class="blind-reveal-button" title="Pokaż nazwę albumu" aria-label="Pokaż nazwę albumu" @onclick="() => RevealBlindFieldAsync(album, BlindRevealField.AlbumName)">Nazwa albumu</button>
+                    }
+                    else
+                    {
+                        <a href="/album/@album.Id" class="link-light text-decoration-none">@album.Name</a>
+                    }
+                </h6>
+
+                @if (IsBlindMode || album.ReleaseYear.HasValue || album.Artists?.Any() == true)
+                {
+                    <div class="album-card-meta mb-2">
+                        @foreach (var artist in album.Artists ?? Enumerable.Empty<SimpleArtist>())
                         {
-                            @if (IsBlindFieldRevealed(album, BlindRevealField.AlbumName))
+                            if (IsBlindMode && !IsBlindFieldRevealed(album, BlindRevealField.ArtistName, artist.Id))
                             {
-                                <a href="/album/@album.Id" class="link-light text-decoration-none">@album.Name</a>
+                                <button type="button" class="blind-reveal-button blind-artist-reveal" title="Pokaż wykonawcę" aria-label="Pokaż wykonawcę" @onclick="() => RevealBlindFieldAsync(album, BlindRevealField.ArtistName, artist.Id)">Wykonawca</button>
                             }
                             else
                             {
-                                <button type="button" class="blind-reveal-button" title="Pokaż nazwę albumu" aria-label="Pokaż nazwę albumu" @onclick="() => RevealBlindFieldAsync(album, BlindRevealField.AlbumName)">Nazwa albumu</button>
+                                <a href="/artist/@artist.Id" class="album-card-artist">@artist.Name</a>
                             }
                         }
-                        else
+                        @if (IsBlindMode)
                         {
-                            <a href="/album/@album.Id" class="link-light text-decoration-none">@album.Name</a> @if (album.ReleaseYear.HasValue) { <text> (@album.ReleaseYear)</text> }
-                        }
-                    </h6>
-                    <span class="badge bg-secondary">@album.Popularity</span>
-                </div>
-
-                @if (IsBlindMode)
-                {
-                    <div class="blind-album-year mb-2">
-                        @if (IsBlindFieldRevealed(album, BlindRevealField.ReleaseYear))
-                        {
-                            <span class="text-secondary">Rok: @(album.ReleaseYear?.ToString() ?? "brak danych")</span>
-                        }
-                        else
-                        {
-                            <button type="button" class="blind-reveal-button" title="Pokaż rok wydania" aria-label="Pokaż rok wydania" @onclick="() => RevealBlindFieldAsync(album, BlindRevealField.ReleaseYear)">Rok</button>
-                        }
-                    </div>
-                }
-
-                @if (album.Artists?.Any() == true)
-                {
-                    <div class="mb-2 album-card-artists">
-                        <div class="d-flex flex-wrap gap-1 mt-1">
-                            @foreach (var artist in album.Artists)
+                            if (IsBlindFieldRevealed(album, BlindRevealField.ReleaseYear))
                             {
-                                @if (IsBlindMode)
-                                {
-                                    @if (IsBlindFieldRevealed(album, BlindRevealField.ArtistName, artist.Id))
-                                    {
-                                        <a href="/artist/@artist.Id" class="badge bg-outline-light text-light text-decoration-none" style="font-size: 0.8rem;">@artist.Name</a>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" class="blind-reveal-button blind-artist-reveal" title="Pokaż wykonawcę" aria-label="Pokaż wykonawcę" @onclick="() => RevealBlindFieldAsync(album, BlindRevealField.ArtistName, artist.Id)">Wykonawca</button>
-                                    }
-                                }
-                                else
-                                {
-                                    <a href="/artist/@artist.Id" class="badge bg-outline-light text-light text-decoration-none" style="font-size: 0.8rem;">@artist.Name</a>
-                                }
+                                <span>Rok: @(album.ReleaseYear?.ToString() ?? "brak danych")</span>
                             }
-                        </div>
+                            else
+                            {
+                                <button type="button" class="blind-reveal-button" title="Pokaż rok wydania" aria-label="Pokaż rok wydania" @onclick="() => RevealBlindFieldAsync(album, BlindRevealField.ReleaseYear)">Rok</button>
+                            }
+                        }
+                        else if (album.ReleaseYear.HasValue)
+                        {
+                            if (album.Artists?.Any() == true)
+                            {
+                                <span aria-hidden="true">·</span>
+                            }
+                            <span>@album.ReleaseYear</span>
+                        }
                     </div>
                 }
 
@@ -2710,11 +2753,8 @@
                 }
                 @if (album.Tags?.Any() == true)
                 {
-                    <div class="mb-2 album-card-tags">
-                        <small class="text-muted album-card-tags-label">Tagi:</small>
-                        <div class="mt-1">
-                            <TagPreview Tags="@album.Tags" />
-                        </div>
+                    <div class="mb-2">
+                        <TagPreview Tags="@album.Tags" />
                     </div>
                 }
 
@@ -2722,38 +2762,6 @@
                 {
                     <p class="item-note-preview" title="@album.Note">@album.Note</p>
                 }
-
-                <div class="mt-2">
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        @if (album.IsInLibrary)
-                        {
-                            <button class="btn btn-sm album-card-tag" title="Zarządzaj tagami albumu" aria-label="Taguj album: @(IsBlindMode ? album.Id : album.Name)" @onclick="() => OpenAlbumTagging(album.Id)">
-                                <AppIcon Name="tag" /><span>Taguj</span>
-                            </button>
-                            <button class="btn btn-sm album-card-tag" title="Edytuj prywatną notatkę" aria-label="Edytuj notatkę albumu: @(IsBlindMode ? album.Id : album.Name)" @onclick="() => OpenAlbumNote(album)">
-                                <AppIcon Name="edit" /><span>Notatka</span>
-                            </button>
-                        }
-                        else
-                        {
-                            <button class="btn btn-sm album-card-tag" title="Dodaj album do biblioteki Spotify i aplikacji" aria-label="Dodaj album do biblioteki: @(IsBlindMode ? album.Id : album.Name)"
-                                    disabled="@addingCatalogAlbumIds.Contains(album.Id)" @onclick="() => AddCatalogAlbumToLibraryAsync(album)">
-                                @if (addingCatalogAlbumIds.Contains(album.Id)) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Dodawanie</span> }
-                                else { <AppIcon Name="save" /><span>Dodaj do biblioteki</span> }
-                            </button>
-                        }
-                        <AiContextMenu Items="@(aiAvailable ? GetAlbumAiMenuItems(album) : Array.Empty<AiContextMenuItem>())"
-                                       AriaLabel="Więcej opcji dla albumu"
-                                       OpenUpwards="true"
-                                       ItemType="album"
-                                       SpotifyItemId="@album.Id"
-                                       DisplayName="@(IsBlindMode ? album.Id : album.Name)"
-                                       Tags="@album.Tags"
-                                       IsInLibrary="@album.IsInLibrary"
-                                       OnTagsChanged="ApplyTaggedAlbumState" />
-                        <span class="badge bg-secondary" title="Liczba utworów" style="font-size:0.75rem;">@album.TotalTracks</span>
-                    </div>
-                </div>
             </div>
         </div>
     </div>;

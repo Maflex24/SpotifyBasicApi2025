@@ -227,13 +227,9 @@
                             {
                                 <span class="badge library-tags-changed me-1">Zmieniono tagi</span>
                             }
-                            @foreach (var tag in (t.Tags ?? new List<TagBadge>()).Take(3))
+                            @if (t.Tags?.Count > 0)
                             {
-                                <span class="badge badge-tag me-1">@tag.TagName (@tag.Strength)</span>
-                            }
-                            @if ((t.Tags?.Count ?? 0) > 3)
-                            {
-                                <span class="badge badge-tag bg-outline-primary text-primary">+@((t.Tags?.Count ?? 0) - 3)</span>
+                                <TagPreview @key="t.Id" Tags="@t.Tags" />
                             }
                         </td>
                         <td class="trackTd" style="overflow: visible; white-space: nowrap;">
