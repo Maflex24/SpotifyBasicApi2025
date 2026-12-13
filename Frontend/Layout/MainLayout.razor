@@ -17,37 +17,60 @@
         </div>
     </div>
     <main>
-        <div class="top-row px-4">
-            <span>Spotify Library</span>
+        <header class="session-bar" aria-label="Sesje Spotify i systemu">
             @if (statusLoading)
             {
-                <span class="text-secondary small ms-auto">Sprawdzanie sesji…</span>
+                <span class="session-status" role="status">Sprawdzanie sesji…</span>
             }
             else
             {
-                <a href="/" class="small">Spotify: @(status?.Spotify.IsLoggedIn == true ? (status.Spotify.DisplayName ?? status.Spotify.Id) : "niezalogowany")</a>
+                var spotify = status?.Spotify;
+                var spotifyConnected = spotify?.IsLoggedIn == true;
+                var spotifyName = spotifyConnected
+                    ? (string.IsNullOrWhiteSpace(spotify?.DisplayName) ? spotify?.Id ?? "Połączono" : spotify.DisplayName)
+                    : "Niepołączone";
+
+                <a href="/" class="session-chip" aria-label="Spotify @spotifyName">
+                    <span class="session-dot @(spotifyConnected ? "is-connected" : null)" aria-hidden="true"></span>
+                    <span class="session-label">Spotify</span>
+                    <strong class="session-name" title="@spotifyName">@spotifyName</strong>
+                </a>
                 @if (status?.AppUser.IsLoggedIn == true)
                 {
-                    <span class="small top-row-system-status">System: @status.AppUser.Nick@(status.AppUser.IsAdmin ? " (admin)" : string.Empty)</span>
-                    @if (status.AppUser.IsAdmin)
-                    {
-                        <a href="ai-settings" class="small">AI</a>
-                        <a href="admin-users" class="small">Konta</a>
-                    }
-                    <button class="btn btn-link small" @onclick="Logout">Wyloguj system</button>
+                    <details class="session-menu" data-dismissable-disclosure>
+                        <summary class="session-chip" aria-label="Menu konta systemowego @status.AppUser.Nick">
+                            <i class="fa-solid fa-circle-user" aria-hidden="true"></i>
+                            <strong class="session-name" title="@status.AppUser.Nick">@status.AppUser.Nick</strong>
+                            @if (status.AppUser.IsAdmin)
+                            {
+                                <span class="session-role">Admin</span>
+                            }
+                            <i class="fa-solid fa-chevron-down session-chevron" aria-hidden="true"></i>
+                        </summary>
+                        <div class="session-menu-panel">
+                            @if (status.AppUser.IsAdmin)
+                            {
+                                <a href="ai-settings"><i class="fa-solid fa-gear" aria-hidden="true"></i> Ustawienia AI</a>
+                                <a href="admin-users"><i class="fa-solid fa-users" aria-hidden="true"></i> Konta</a>
+                            }
+                            <button type="button" class="session-logout" @onclick="Logout">
+                                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Wyloguj z systemu
+                            </button>
+                        </div>
+                    </details>
                 }
                 else if (status?.SetupRequired == true)
                 {
-                    <a href="setup" class="small">Utwórz administratora</a>
+                    <a href="setup" class="session-chip">Utwórz administratora</a>
                 }
                 else
                 {
-                    <a href="app-login" class="small">Zaloguj systemowo</a>
+                    <a href="app-login" class="session-chip">Zaloguj systemowo</a>
                 }
             }
-        </div>
+        </header>
         <PlaybackNotice />
-        <article class="content px-4">@Body</article>
+        <article class="content">@Body</article>
         <AiContextChatDrawer />
         <PlayerBar />
     </main>

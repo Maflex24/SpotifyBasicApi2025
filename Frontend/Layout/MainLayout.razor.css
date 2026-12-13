@@ -5,6 +5,9 @@
 }
 
 main {
+    --app-content-start: 1.5rem;
+    --app-content-end: 1.5rem;
+    --app-chrome-background: #10131a;
     flex: 1;
     min-width: 0;
     display: flex;
@@ -56,52 +59,148 @@ main {
     outline-offset: -4px;
 }
 
-.top-row {
-    background-color: #0b0b0f;
-    border-bottom: 1px solid #1f2937;
-    justify-content: flex-end;
-    height: 3.5rem;
-    display: flex;
-    align-items: center;
+.session-bar, article {
+    padding-inline: var(--app-content-start) var(--app-content-end);
 }
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        white-space: nowrap;
-        margin-left: 1.5rem;
-        text-decoration: none;
-    }
+.session-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-height: 3.5rem;
+    padding-block: 0.5rem;
+    border-bottom: 1px solid #293242;
+    background: var(--app-chrome-background);
+    font-size: 0.875rem;
+}
 
-    .top-row ::deep a:hover, .top-row ::deep .btn-link:hover {
-        text-decoration: underline;
-    }
+.session-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: 100%;
+    min-height: 2.25rem;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid #293242;
+    border-radius: 0.5rem;
+    background: #171c27;
+    color: #edf1f7;
+    text-decoration: none;
+}
 
-    .top-row ::deep a:first-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
+.session-chip:hover, .session-menu[open] summary {
+    background: #202837;
+    color: #fff;
+}
 
-    .top-row ::deep .top-row-system-status {
-        margin-left: 1.5rem;
-    }
+.session-chip:focus-visible, .session-menu-panel :is(a, button):focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+}
 
-@media (max-width: 640.98px) {
-    .top-row {
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 0.25rem 0.75rem;
-        min-height: 3.5rem;
-        height: auto;
-        padding-block: 0.5rem;
-    }
+.session-label, .session-status, .session-menu summary i {
+    color: #a5b1c3;
+}
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        margin-left: 0;
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
+.session-dot {
+    flex: none;
+    width: 0.44rem;
+    height: 0.44rem;
+    border-radius: 50%;
+    background: #738095;
+}
 
-    .top-row ::deep .top-row-system-status {
-        margin-left: 0;
+.session-dot.is-connected {
+    background: #59cc91;
+}
+
+.session-name {
+    min-width: 0;
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.session-role {
+    border-radius: 0.25rem;
+    padding: 0.1rem 0.3rem;
+    background: #273248;
+    color: #b5caff;
+    font-size: 0.7rem;
+}
+
+.session-menu {
+    position: relative;
+    max-width: 100%;
+}
+
+.session-menu summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.session-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.session-chevron {
+    font-size: 0.65rem;
+}
+
+.session-menu[open] .session-chevron {
+    transform: rotate(180deg);
+}
+
+.session-menu-panel {
+    position: absolute;
+    inset-block-start: calc(100% + 0.4rem);
+    inset-inline-end: 0;
+    z-index: 1035;
+    width: max-content;
+    min-width: 12rem;
+    padding: 0.25rem;
+    border: 1px solid #293242;
+    border-radius: 0.5rem;
+    background: var(--app-chrome-background);
+    box-shadow: 0 0.5rem 1.25rem #0005;
+}
+
+.session-menu-panel :is(a, button) {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border: 0;
+    border-radius: 0.3rem;
+    background: transparent;
+    color: #edf1f7;
+    text-align: start;
+    text-decoration: none;
+}
+
+.session-menu-panel :is(a, button):hover {
+    background: #202837;
+}
+
+.session-menu-panel i {
+    width: 1rem;
+    color: #a5b1c3;
+    text-align: center;
+}
+
+.session-menu-panel a + .session-logout {
+    margin-top: 0.25rem;
+    border-top: 1px solid #293242;
+}
+
+@media (pointer: coarse) {
+    .session-chip, .session-menu-panel :is(a, button) {
+        min-height: 2.75rem;
     }
 }
 
@@ -127,20 +226,7 @@ main {
         display: inline-flex;
     }
 
-    .top-row {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-    }
-
-    .top-row.auth ::deep a:first-child {
-        flex: 1;
-        text-align: right;
-        width: 0;
-    }
-
-    .top-row, article {
-        padding-left: 2rem !important;
-        padding-right: 1.5rem !important;
+    main {
+        --app-content-start: 2rem;
     }
 }

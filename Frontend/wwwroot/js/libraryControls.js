@@ -1,5 +1,6 @@
 window.libraryControls = (() => {
     const initialized = new WeakSet();
+    const openDisclosures = "details[data-dismissable-disclosure][open]";
 
     function openDrawer(dialog) {
         if (!dialog?.isConnected || dialog.open) return;
@@ -26,24 +27,34 @@ window.libraryControls = (() => {
     document.addEventListener("click", event => {
         if (!(event.target instanceof Element)) return;
 
-        const action = event.target.closest("button");
-        for (const actions of document.querySelectorAll(".library-result-actions[open]")) {
-            if (!actions.contains(event.target) || action) {
-                if (action && actions.contains(action)) actions.querySelector("summary").focus();
-                actions.open = false;
+        const action = event.target.closest("a, button");
+        for (const disclosure of document.querySelectorAll(openDisclosures)) {
+            if (!disclosure.contains(event.target) || action) {
+                if (action && disclosure.contains(action)) disclosure.querySelector("summary").focus();
+                disclosure.open = false;
             }
+        }
+    });
+
+    document.addEventListener("focusin", event => {
+        for (const disclosure of document.querySelectorAll(openDisclosures)) {
+            if (!disclosure.contains(event.target)) disclosure.open = false;
         }
     });
 
     document.addEventListener("keydown", event => {
         if (event.key !== "Escape" || !(event.target instanceof Element)) return;
+        const disclosure = event.target.closest(openDisclosures);
+        if (!disclosure) return;
 
-        const actions = event.target.closest(".library-result-actions[open]");
-        if (!actions) return;
-
-        actions.open = false;
-        actions.querySelector("summary").focus();
+        disclosure.open = false;
+        disclosure.querySelector("summary").focus();
     });
+
+    window.addEventListener("scroll", () => {
+        const accountMenu = document.querySelector(".session-menu[open]");
+        if (accountMenu) accountMenu.open = false;
+    }, { passive: true });
 
     return { openDrawer, closeDrawer };
 })();

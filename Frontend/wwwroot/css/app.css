@@ -809,6 +809,19 @@ button.tag-preview-tag {
     z-index: 1030;
 }
 
+.library-controls-dock.library-filter-toolbar {
+    --library-container-padding: calc(var(--bs-gutter-x, 1.5rem) / 2);
+    --library-toolbar-start: calc(var(--app-content-start, 0px) + var(--library-container-padding));
+    --library-toolbar-end: calc(var(--app-content-end, 0px) + var(--library-container-padding));
+    width: auto;
+    margin-inline: calc(-1 * var(--library-toolbar-start)) calc(-1 * var(--library-toolbar-end));
+    padding-inline: var(--library-toolbar-start) var(--library-toolbar-end);
+    border: 0;
+    border-bottom: 1px solid #293242;
+    border-radius: 0;
+    background: var(--app-chrome-background, #10131a);
+}
+
 .library-filter-toolbar-heading,
 .library-filter-command-row,
 .library-filter-actions {
