@@ -24,14 +24,23 @@ window.libraryControls = (() => {
         if (dialog?.open) dialog.close();
     }
 
+    function closeDisclosure(element) {
+        const disclosure = element?.closest(openDisclosures);
+        if (!disclosure) return;
+
+        disclosure.open = false;
+        disclosure.querySelector("summary").focus();
+    }
+
     document.addEventListener("click", event => {
         if (!(event.target instanceof Element)) return;
 
         const action = event.target.closest("a, button");
         for (const disclosure of document.querySelectorAll(openDisclosures)) {
-            if (!disclosure.contains(event.target) || action) {
-                if (action && disclosure.contains(action)) disclosure.querySelector("summary").focus();
+            if (!disclosure.contains(event.target)) {
                 disclosure.open = false;
+            } else if (action && !action.hasAttribute("data-keep-disclosure-open")) {
+                closeDisclosure(disclosure);
             }
         }
     });
@@ -44,11 +53,7 @@ window.libraryControls = (() => {
 
     document.addEventListener("keydown", event => {
         if (event.key !== "Escape" || !(event.target instanceof Element)) return;
-        const disclosure = event.target.closest(openDisclosures);
-        if (!disclosure) return;
-
-        disclosure.open = false;
-        disclosure.querySelector("summary").focus();
+        closeDisclosure(event.target);
     });
 
     window.addEventListener("scroll", () => {
@@ -56,5 +61,5 @@ window.libraryControls = (() => {
         if (accountMenu) accountMenu.open = false;
     }, { passive: true });
 
-    return { openDrawer, closeDrawer };
+    return { openDrawer, closeDrawer, closeDisclosure };
 })();

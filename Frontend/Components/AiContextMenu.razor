@@ -6,7 +6,16 @@
 @using System.Globalization
 @implements IDisposable
 
-@if (CanRender)
+@if (RenderItemsOnly)
+{
+    @if (CanCopy || CanPaste || Items.Count > 0)
+    {
+        <div class="library-context-actions" @ref="inlineItems">
+            @MenuItems
+        </div>
+    }
+}
+else if (CanRender)
 {
     <div class="ai-context-menu @Class">
         <button type="button" class="btn btn-sm album-card-tag ai-context-menu-toggle @ButtonClass" title="@AriaLabel" aria-label="@AriaLabel" aria-haspopup="true" aria-expanded="@isOpen" @onclick="Toggle">
@@ -15,26 +24,7 @@
         @if (isOpen)
         {
             <div class="ai-context-menu-popup @(OpenUpwards ? "ai-context-menu-popup-up" : string.Empty)" role="group" aria-label="@AriaLabel">
-                @if (CanCopy)
-                {
-                    <button type="button" class="ai-context-menu-item" @onclick="CopyTags">Kopiuj tagi</button>
-                }
-                @if (CanPaste)
-                {
-                    <button type="button" class="ai-context-menu-item" disabled="@isPasting" @onclick="PasteTagsAsync">@(isPasting ? "Wklejanie tagów..." : "Wklej tagi")</button>
-                }
-                @foreach (var item in Items)
-                {
-                    <button type="button" class="ai-context-menu-item" @onclick="() => OpenAsync(item)">@item.Label</button>
-                }
-                @if (!CanCopy && !CanPaste && Items.Count == 0)
-                {
-                    <span class="ai-context-menu-item text-secondary">Brak tagów do skopiowania.</span>
-                }
-                @if (!string.IsNullOrWhiteSpace(pasteError))
-                {
-                    <span class="ai-context-menu-item text-danger">@pasteError</span>
-                }
+                @MenuItems
             </div>
         }
     </div>
@@ -46,6 +36,7 @@
     [Parameter] public string Class { get; set; } = string.Empty;
     [Parameter] public string ButtonClass { get; set; } = string.Empty;
     [Parameter] public bool OpenUpwards { get; set; }
+    [Parameter] public bool RenderItemsOnly { get; set; }
     [Parameter] public string ItemType { get; set; } = string.Empty;
     [Parameter] public string SpotifyItemId { get; set; } = string.Empty;
     [Parameter] public string DisplayName { get; set; } = string.Empty;
@@ -56,11 +47,36 @@
     private bool isOpen;
     private bool isPasting;
     private string? pasteError;
+    private ElementReference inlineItems;
 
     private bool CanManageTags => IsInLibrary && !string.IsNullOrWhiteSpace(ItemType) && !string.IsNullOrWhiteSpace(SpotifyItemId);
     private bool CanCopy => CanManageTags && Tags.Count > 0;
     private bool CanPaste => CanManageTags && TagClipboard.CanPasteTo(ItemType, SpotifyItemId, IsInLibrary);
     private bool CanRender => Items.Count > 0 || CanManageTags;
+
+    private RenderFragment MenuItems => @<text>
+        @if (CanCopy)
+        {
+            <button type="button" class="ai-context-menu-item" @onclick="CopyTags">Kopiuj tagi</button>
+        }
+        @if (CanPaste)
+        {
+            <button type="button" class="ai-context-menu-item" data-keep-disclosure-open="@RenderItemsOnly"
+                    disabled="@isPasting" @onclick="PasteTagsAsync">@(isPasting ? "Wklejanie tagów..." : "Wklej tagi")</button>
+        }
+        @foreach (var item in Items)
+        {
+            <button type="button" class="ai-context-menu-item" @onclick="() => OpenAsync(item)">@item.Label</button>
+        }
+        @if (!RenderItemsOnly && !CanCopy && !CanPaste && Items.Count == 0)
+        {
+            <span class="ai-context-menu-item text-secondary">Brak tagów do skopiowania.</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(pasteError))
+        {
+            <span class="ai-context-menu-item text-danger" role="status">@pasteError</span>
+        }
+    </text>;
 
     protected override void OnInitialized() => TagClipboard.Changed += HandleClipboardChanged;
 
@@ -123,8 +139,14 @@
             if (OnTagsChanged.HasDelegate)
                 await OnTagsChanged.InvokeAsync(new TagAssignmentState { ItemType = request.ItemType, SpotifyItemId = request.SpotifyItemId, Tags = tags });
 
-            try { await JS.InvokeVoidAsync("tagSync.notify", request.ItemType, request.SpotifyItemId, tags); } catch { }
             isOpen = false;
+            try
+            {
+                await JS.InvokeVoidAsync("tagSync.notify", request.ItemType, request.SpotifyItemId, tags);
+                if (RenderItemsOnly)
+                    await JS.InvokeVoidAsync("libraryControls.closeDisclosure", inlineItems);
+            }
+            catch { }
         }
         catch
         {

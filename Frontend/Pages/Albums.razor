@@ -165,6 +165,10 @@
                     <div class="tag-filter-controls">
                         <button type="button" class="tag-mode-chip tag-include" @onclick="SelectAllAlbumGenresAsync"><span>Wszystkie</span></button>
                         <button type="button" class="tag-mode-chip tag-none" @onclick="ClearAlbumGenreFiltersAsync"><span>Żadne</span></button>
+                        <label class="tag-visibility-toggle">
+                            <input type="checkbox" @bind="showArtistGenres" @bind:after="SaveArtistGenreVisibility" />
+                            <span>Pokaż gatunki w nagłówkach grup wykonawców</span>
+                        </label>
                     </div>
                     <div class="album-artist-filter-groups" aria-label="Lista gatunków">
                         @foreach (var group in GetGroupedAlbumGenres())
@@ -317,62 +321,77 @@
         <div class="album-artist-groups">
         @foreach (var group in artistAlbumGroups)
         {
-            <section class="album-artist-group" data-artist-group-id="@group.NavigationId" aria-label="@(IsBlindMode ? $"Albumy wykonawcy {group.Id}" : $"Albumy wykonawcy {group.Name}")">
+            var showGenres = showArtistGenres && !IsBlindMode && group.Genres.Count > 0;
+            var hasPendingArtistTags = pendingTags.Contains("artist", group.Id);
+            <section @key="group.NavigationId" class="album-artist-group" data-artist-group-id="@group.NavigationId" aria-label="@(IsBlindMode ? $"Albumy wykonawcy {group.Id}" : $"Albumy wykonawcy {group.Name}")">
                 <header class="album-artist-group-heading">
                     <button type="button" class="album-artist-group-toggle" aria-expanded="@(!IsArtistGroupCollapsed(group.Id))" @onclick="() => ToggleArtistGroupAsync(group.Id)">
                         <span aria-hidden="true">@(IsArtistGroupCollapsed(group.Id) ? "▶" : "▼")</span>
                         <span class="album-artist-group-name">@(IsBlindMode ? group.Id : group.Name)</span>
                         <span class="library-results-count">@group.Albums.Count</span>
                     </button>
-                    <div class="album-artist-group-meta">
-                        @if (!IsBlindMode)
-                        {
-                            @foreach (var genre in group.Genres)
+                    @if (showGenres || hasPendingArtistTags || group.Tags.Count > 0)
+                    {
+                        <div class="album-artist-group-meta">
+                            @if (showGenres)
                             {
-                                <span class="badge bg-outline-light text-light album-artist-genre">@genre</span>
+                                @foreach (var genre in group.Genres)
+                                {
+                                    <span class="badge bg-outline-light text-light album-artist-genre">@genre</span>
+                                }
                             }
-                        }
-                        @if (pendingTags.Contains("artist", group.Id))
-                        {
-                            <span class="badge library-tags-changed">Zmieniono tagi</span>
-                        }
-                        @foreach (var tag in group.Tags)
-                        {
-                            <span class="badge badge-tag album-artist-tag">@tag.TagName (@tag.Strength)</span>
-                        }
-                    </div>
+                            @if (hasPendingArtistTags)
+                            {
+                                <span class="badge library-tags-changed">Zmieniono tagi</span>
+                            }
+                            @foreach (var tag in group.Tags)
+                            {
+                                <span class="badge badge-tag album-artist-tag">@tag.TagName (@tag.Strength)</span>
+                            }
+                        </div>
+                    }
                     @if (!string.IsNullOrWhiteSpace(group.Note))
                     {
                         <p class="item-note-preview album-artist-group-note" title="@group.Note">@group.Note</p>
                     }
                     @if (!string.IsNullOrWhiteSpace(group.Id))
                     {
-                        <button type="button" class="btn btn-sm album-card-tag" title="Taguj artystę" aria-label="Taguj artystę: @(IsBlindMode ? group.Id : group.Name)" @onclick="() => OpenArtistTagging(group.Id)"><AppIcon Name="tag" /><span>Taguj</span></button>
-                        <button type="button" class="btn btn-sm album-card-tag" title="Edytuj prywatną notatkę artysty" aria-label="Edytuj notatkę artysty: @(IsBlindMode ? group.Id : group.Name)" @onclick="() => OpenArtistNote(group)"><AppIcon Name="edit" /><span>Notatka</span></button>
-                        <button type="button" class="btn btn-sm album-card-tag" title="Pokaż podobnych wykonawców" aria-label="Pokaż podobnych wykonawców: @(IsBlindMode ? group.Id : group.Name)" @onclick="() => OpenRelatedArtistsAsync(group)"><AppIcon Name="filters" /><span>Podobni</span></button>
-                        <button type="button" class="btn btn-sm album-card-tag album-artist-catalog-toggle"
-                                title="@(IsArtistCatalogExpanded(group.Id) ? "Pokaż tylko przefiltrowane albumy" : "Pobierz wszystkie albumy wykonawcy")"
-                                aria-label="@(IsArtistCatalogExpanded(group.Id) ? "Pokaż tylko przefiltrowane albumy wykonawcy" : "Pobierz wszystkie albumy wykonawcy")"
-                                aria-pressed="@IsArtistCatalogExpanded(group.Id)"
-                                disabled="@isLoadingArtistCatalogIds.Contains(group.Id)"
-                                @onclick="() => ToggleArtistCatalogAsync(group.Id)">
-                            @if (isLoadingArtistCatalogIds.Contains(group.Id))
-                            {
-                                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Wczytywanie</span>
-                            }
-                            else
-                            {
-                                <span>@(IsArtistCatalogExpanded(group.Id) ? "Wszystkie" : "Przefiltrowane")</span><strong aria-hidden="true">@(IsArtistCatalogExpanded(group.Id) ? "▲" : "▼")</strong>
-                            }
-                        </button>
-                        <AiContextMenu Items="@(aiAvailable ? GetArtistAiMenuItems(group.Id, group.Name, IsBlindMode) : Array.Empty<AiContextMenuItem>())"
-                                       AriaLabel="Więcej opcji dla wykonawcy"
-                                       ItemType="artist"
-                                       SpotifyItemId="@group.Id"
-                                       DisplayName="@(IsBlindMode ? group.Id : group.Name)"
-                                       Tags="@group.Tags"
-                                       IsInLibrary="true"
-                                       OnTagsChanged="ApplyTaggedArtistState" />
+                        <details class="library-result-actions album-artist-group-actions" data-dismissable-disclosure>
+                            <summary class="btn btn-sm album-action-button album-action-muted" aria-label="Akcje wykonawcy @(IsBlindMode ? group.Id : group.Name)">
+                                <AppIcon Name="more" /><span>Akcje</span>
+                            </summary>
+                            <div class="library-result-actions-menu">
+                                <button type="button" class="btn btn-sm album-action-button album-action-muted" @onclick="() => OpenArtistTagging(group.Id)">
+                                    <AppIcon Name="tag" /><span>Taguj</span>
+                                </button>
+                                <button type="button" class="btn btn-sm album-action-button album-action-muted" @onclick="() => OpenArtistNote(group)">
+                                    <AppIcon Name="edit" /><span>Notatka</span>
+                                </button>
+                                <button type="button" class="btn btn-sm album-action-button album-action-muted" @onclick="() => OpenRelatedArtistsAsync(group)">
+                                    <AppIcon Name="filters" /><span>Podobni wykonawcy</span>
+                                </button>
+                                <button type="button" class="btn btn-sm album-action-button album-action-muted"
+                                        disabled="@isLoadingArtistCatalogIds.Contains(group.Id)"
+                                        @onclick="() => ToggleArtistCatalogAsync(group.Id)">
+                                    @if (isLoadingArtistCatalogIds.Contains(group.Id))
+                                    {
+                                        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Wczytywanie</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@(IsArtistCatalogExpanded(group.Id) ? "Pokaż przefiltrowane albumy" : "Pokaż wszystkie albumy")</span>
+                                    }
+                                </button>
+                                <AiContextMenu Items="@(aiAvailable ? GetArtistAiMenuItems(group.Id, group.Name, IsBlindMode) : Array.Empty<AiContextMenuItem>())"
+                                               RenderItemsOnly="true"
+                                               ItemType="artist"
+                                               SpotifyItemId="@group.Id"
+                                               DisplayName="@(IsBlindMode ? group.Id : group.Name)"
+                                               Tags="@group.Tags"
+                                               IsInLibrary="true"
+                                               OnTagsChanged="ApplyTaggedArtistState" />
+                            </div>
+                        </details>
                     }
                 </header>
                 @if (!IsArtistGroupCollapsed(group.Id))
@@ -567,7 +586,9 @@
     private bool showTagsGrouped;
     private const string TagLayoutStoreKey = "tag-layout:grouped";
     private const string TagVisibilityStoreKey = "tag-visibility:show-unassigned";
+    private const string ArtistGenreVisibilityStoreKey = "albums:show-artist-genres";
     private bool showUnassignedTags;
+    private bool showArtistGenres = true;
     private string? tagSearch;
     private string? artistSearch;
     private string? genreSearch;
@@ -655,6 +676,7 @@
         wasBlindMode = IsBlindMode;
         await LoadTagLayout();
         await LoadTagVisibility();
+        showArtistGenres = await Store.GetItemAsync<bool?>(ArtistGenreVisibilityStoreKey) ?? true;
         await LoadFromStore();
         await LoadAvailableTags();
         await ApplyFiltersAsync();
@@ -3055,6 +3077,8 @@
     }
 
     private Task SaveTagVisibility() => Store.SetItemAsync(TagVisibilityStoreKey, showUnassignedTags);
+
+    private Task SaveArtistGenreVisibility() => Store.SetItemAsync(ArtistGenreVisibilityStoreKey, showArtistGenres);
 
     private IEnumerable<TagDto> GetNormalVisibleTags() => ExpandTagVariants(showUnassignedTags
         ? availableTags

@@ -902,6 +902,24 @@ button.tag-preview-tag {
     text-align: start;
 }
 
+.album-artist-group-actions.library-result-actions {
+    position: relative;
+    margin-inline-start: auto;
+}
+
+.album-artist-group-actions .library-result-actions-menu {
+    z-index: 31;
+    inset-inline-end: 0;
+    max-width: min(18rem, calc(100vw - var(--app-content-start, 1.5rem) - var(--app-content-end, 1.5rem) - var(--bs-gutter-x, 1.5rem)));
+}
+
+.library-result-actions-menu .library-context-actions {
+    display: grid;
+    gap: 0.25rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid #39465d;
+}
+
 html:has(.library-filter-drawer:modal) {
     overflow-y: hidden;
     scrollbar-gutter: stable;
